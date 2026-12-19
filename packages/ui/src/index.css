@@ -1,0 +1,2840 @@
+@import "tailwindcss";
+/* animate-in/animate-out/fade-in/zoom-in utilities used by the shadcn
+   primitives (popover, dropdown, dialog). Without this import Base UI never
+   receives an animationend on close and keeps exit-animating popups mounted. */
+@import "tw-animate-css";
+
+/* Tailwind v4 auto-detection scans the consuming desktop package only —
+   this monorepo's design system lives in a sibling package, so every utility
+   used here (h-screen, z-50, w-[85vw], rounded-tl-lg, custom shadows...) has
+   to be declared explicitly or it never reaches the generated CSS. */
+@source "./**/*.{ts,tsx}";
+
+/* Theming is class-based (.dark on <html>, toggled by the theme store) — the
+   dark: variant must follow the class, never the OS color-scheme, or assets
+   and utilities swap while the tokens stay put. */
+@custom-variant dark (&:is(.dark *));
+
+/* Assistant-authored Markdown is prose only. Rich UI is rendered by trusted
+   canvas primitives, so no runtime Tailwind utility safelist is exposed to the
+   model as an alternate layout/card authoring channel. */
+
+@theme inline {
+  /* Inter Variable first: the shared web face (self-hosted via
+     @fontsource-variable/inter, optical sizing across 14–32px), then the
+     system stack as a graceful fallback when the font file is unavailable. */
+  --font-sans: "Inter Variable", "Inter", "Segoe UI Variable Text", -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans",
+    Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+  /* The site's display face, for the surfaces that
+     mirror the site: plan names and prices. Self-hosted via
+     @fontsource/instrument-serif, imported by the screens that use it. */
+  --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
+  /* ── Type scale ───────────────────────────────────────────────────────────
+     The app type ramp, one source of truth. Named steps so no component ever
+     writes a magic px size: 3xs (10, micro-labels/kbd), 2xs (11, meta chips),
+     2sm (13, the sidebar/compact-control voice between xs and sm). Tokens
+     intentionally carry NO line-height override — explicit leading classes
+     stay in charge everywhere, so these utilities only swap the size. */
+  --text-3xs: 0.625rem;
+  --text-3xs--line-height: 0.875rem;
+  /* One step below the default scale, for eyebrow titles and section labels. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  /* One step above xs, half-way to sm: the compact-control/sidebar voice. */
+  --text-2sm: 0.8125rem;
+  /* Editorial metric display size — shared by KPI tiles and rich stats. */
+  --text-kpi: 1.625rem;
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-popover: hsl(var(--popover));
+  --color-popover-foreground: hsl(var(--popover-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-secondary: hsl(var(--secondary));
+  --color-secondary-foreground: hsl(var(--secondary-foreground));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-accent: hsl(var(--accent));
+  --color-accent-foreground: hsl(var(--accent-foreground));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  /* Status tones — the ONLY way a surface says "ok / careful / heads-up".
+     Each palette repaints them (see "Status tones per palette" at the end of
+     this file), so a success tick is Dracula green in Dracula and GitHub
+     green in GitHub; raw emerald/amber/sky utilities never follow the theme
+     and are banned from feature code. Pair `text-success` for ink,
+     `bg-success/10` for a soft wash, `border-success/30` for a hairline and
+     `bg-success text-success-foreground` for a solid chip. Danger reuses the
+     shadcn `destructive` token. */
+  --color-success: hsl(var(--success));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-warning: hsl(var(--warning));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-info: hsl(var(--info));
+  --color-info-foreground: hsl(var(--info-foreground));
+  /* Elevation tiers as utilities (theme-swapped via the :root/.dark recipes):
+     shadow-raised = resting tiles/cards, shadow-float = menus/popovers/docks,
+     shadow-modal = dialogs. Never hand-roll shadow-[...] or shadow-lg. */
+  --shadow-raised: var(--rich-tile-shadow);
+  --shadow-float: var(--surface-float);
+  --shadow-modal: var(--surface-modal);
+  /* Brand glow for the ONE primary action of a surface (the composer send):
+     invisible on light (the near-black primary needs no halo), a soft lime
+     bloom on dark where the primary is the brand lime. */
+  --shadow-glow: var(--brand-glow);
+  /* The veil behind dialogs, sheets, spotlights and full-screen consoles: dark
+     in BOTH themes (it dims the app, it is not a surface), deeper on dark. */
+  --color-scrim: var(--scrim);
+  --color-border: hsl(var(--border));
+  --color-input: hsl(var(--input));
+  --color-ring: hsl(var(--ring));
+  --color-workbench-panel: hsl(var(--workbench-panel));
+  --color-vinkius: var(--vinkius-brand);
+  --color-vinkius-foreground: var(--vinkius-brand-foreground);
+  --color-vinkius-ink: var(--vinkius-ink);
+  /* Avatar chip — always a pastel wash, never a solid dark fill, so the
+     monogram stays legible and on-brand in light AND dark themes. */
+  --color-avatar: var(--avatar-bg);
+  --color-avatar-foreground: var(--avatar-fg);
+  --color-avatar-border: var(--avatar-border);
+  /* Vinking pastel hues — six equal hues, none is the
+     default: distribute them across sections, panels and chips. Per hue:
+     `bg-tint-<hue>` wash (card/panel fill), `bg-tint-<hue>-soft` a step
+     deeper (chips, selected), `tint-<hue>-tone` the official pastel tone
+     (dots, rules, illustrations) and `text-tint-<hue>-ink` the legible ink
+     that sits on the wash. Repainted for dark in the .dark block. */
+  --color-tint-red: var(--tint-red);
+  --color-tint-red-soft: var(--tint-red-soft);
+  --color-tint-red-tone: #d9a6a6;
+  --color-tint-red-ink: var(--tint-red-ink);
+  --color-tint-blue: var(--tint-blue);
+  --color-tint-blue-soft: var(--tint-blue-soft);
+  --color-tint-blue-tone: #a9c1d5;
+  --color-tint-blue-ink: var(--tint-blue-ink);
+  --color-tint-yellow: var(--tint-yellow);
+  --color-tint-yellow-soft: var(--tint-yellow-soft);
+  --color-tint-yellow-tone: #e9d69b;
+  --color-tint-yellow-ink: var(--tint-yellow-ink);
+  --color-tint-green: var(--tint-green);
+  --color-tint-green-soft: var(--tint-green-soft);
+  --color-tint-green-tone: #b8c5a8;
+  --color-tint-green-ink: var(--tint-green-ink);
+  --color-tint-purple: var(--tint-purple);
+  --color-tint-purple-soft: var(--tint-purple-soft);
+  --color-tint-purple-tone: #c5aec2;
+  --color-tint-purple-ink: var(--tint-purple-ink);
+  --color-tint-natural: var(--tint-natural);
+  --color-tint-natural-soft: var(--tint-natural-soft);
+  --color-tint-natural-tone: #c8b3a1;
+  --color-tint-natural-ink: var(--tint-natural-ink);
+  /* Contextual hue (see "Vinking hues" below): the hue a data-hue or a
+     .hue-cycle parent handed this surface, falling back to the neutral
+     theme surface when none was set. `bg-hue-wash` fill, `bg-hue-soft`
+     chip, `text-hue-ink` ink, `bg-hue-mark` dot/rule, `border-hue-line`
+     hairline. Shared primitives use these, so one attribute recolors them. */
+  --color-hue-wash: var(--hue-wash, hsl(var(--card)));
+  --color-hue-soft: var(--hue-soft, hsl(var(--muted)));
+  --color-hue-ink: var(--hue-ink, hsl(var(--muted-foreground)));
+  --color-hue-mark: var(--hue-mark, hsl(var(--border)));
+  --color-hue-line: var(--hue-soft, hsl(var(--border)));
+  /* Motion tokens (mirrored in src/lib/motion.ts): one easing family.
+     Expo-out signature curve, linear for fades. */
+  --ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-fade: linear;
+  /* Motion duration tokens (ms) — the CSS twins of motion.ts `MS`. Every CSS
+     transition/animation reads these instead of hard-coding a number, so the
+     whole app speeds up or slows down from one place and never drifts from the
+     motion/react values. `--animate-duration-*` is Tailwind v4's recognized
+     namespace, so `duration-(--animate-duration-fast)` etc. resolve too. */
+  --animate-duration-fast: 140ms;
+  --animate-duration-vanish: 80ms;
+  --animate-duration-base: 200ms;
+  --animate-duration-layout: 320ms;
+  --animate-duration-flair: 640ms;
+  --color-workbench-titlebar: hsl(var(--workbench-titlebar));
+  --color-workbench-activity: hsl(var(--workbench-activity));
+  --color-workbench-activity-foreground: hsl(var(--workbench-activity-foreground));
+  --color-workbench-activity-hover: hsl(var(--workbench-activity-hover));
+  --color-workbench-activity-border: hsl(var(--workbench-activity-border));
+  --color-workbench-sidebar: hsl(var(--workbench-sidebar));
+  --color-workbench-editor: hsl(var(--workbench-editor));
+  --color-workbench-hover: hsl(var(--workbench-hover));
+  --color-workbench-selection: hsl(var(--workbench-selection));
+  /* Radius ladder — strictly monotonic, so a nested element is always
+     tighter than its container (inner = outer - padding). The previous map
+     sent md to 10px and left lg on Tailwind's 8px, so inner chips were rounder
+     than the cards holding them. lg (8px) is the house radius: controls,
+     cards, panels, popovers. xl (12px) dialogs and hero surfaces, 2xl (16px)
+     full-bleed showcases; md (6px) inner controls/rows inside a card, sm
+     (4px) chips/kbd/code, xs (2px) hairline marks. */
+  --radius-xs: 0.125rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+}
+
+
+/* The Vinkius logo ships as a theme-aware asset (public/vinkius-logo.png);
+   no runtime CSS filter is needed. */
+
+:root {
+  /* Vinking linen: every light surface is a warm
+     pastel natural — linen chrome, ivory paper, wool hairlines — never a cold
+     grey and never a stark #fff. Depth comes from tint steps, not shadows.
+       chrome (sidebar/shell)  linen   #f3eee5   ≈ naturals tint #f1ece3
+       canvas (editor)         ivory   #f9f5ee
+       card / popover          paper   #fffdf9
+       hover / selection       linen   #ece4d6 / #e5dac7 ≈ #e4d9c6
+       hairline                wool    #e2d9ca */
+  --background: 40 36% 93.5%;
+  --foreground: 30 12% 7%;
+  --card: 40 100% 99%;
+  --card-foreground: 30 12% 7%;
+  --popover: 40 100% 99%;
+  --popover-foreground: 30 12% 7%;
+  /* Light mode primary is the warm ink; lime is reserved as an accent. */
+  --primary: 30 12% 7%;
+  --primary-foreground: 40 100% 99%;
+  --secondary: 39 32% 91%;
+  --secondary-foreground: 30 10% 15%;
+  --muted: 39 32% 91%;
+  --muted-foreground: 30 9% 36%;
+  --accent: 38 30% 88.5%;
+  --accent-foreground: 30 12% 7%;
+  --destructive: 8 61% 47%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 37 26% 84%;
+  --input: 36 22% 79%;
+  --ring: 73 77% 31%;
+  /* Status tones (light): ink-strength hues that clear 4.5:1 on the card
+     surface as text, and read as a calm wash at /10. */
+  --success: 158 84% 30%;
+  --success-foreground: 0 0% 100%;
+  --warning: 30 92% 38%;
+  --warning-foreground: 0 0% 100%;
+  --info: 201 96% 34%;
+  --info-foreground: 0 0% 100%;
+  --vinkius-brand: #dfff4f;
+  --vinkius-brand-foreground: #172000;
+  /* Pastel avatar chip (light): soft lime wash, deep olive monogram. */
+  --avatar-bg: #eef9c8;
+  --avatar-fg: #4a5a10;
+  --avatar-border: #d6e89a;
+  /* Vinking pastel tints (light): wash / soft from the palette, ink ≥ 4.5:1. */
+  --tint-red: #fbecea;
+  --tint-red-soft: #f6d3ce;
+  --tint-red-ink: #7d3a33;
+  --tint-blue: #e7eef4;
+  --tint-blue-soft: #d3e1ec;
+  --tint-blue-ink: #2f4f68;
+  --tint-yellow: #f8f0dc;
+  --tint-yellow-soft: #f1e3b9;
+  --tint-yellow-ink: #6a5314;
+  --tint-green: #e9efe6;
+  --tint-green-soft: #d6e5cf;
+  --tint-green-ink: #3a4a36;
+  --tint-purple: #efecf3;
+  --tint-purple-soft: #dfd8ea;
+  --tint-purple-ink: #574161;
+  --tint-natural: #f1ece3;
+  --tint-natural-soft: #e4d9c6;
+  --tint-natural-ink: #5a4736;
+  --workbench-titlebar: 40 36% 93.5%;
+  /* The activity rail remains a dark navigation surface in both themes. */
+  --workbench-activity: 30 12% 9%;
+  --workbench-activity-foreground: 40 40% 96%;
+  --workbench-activity-hover: 32 10% 17%;
+  --workbench-activity-border: 32 10% 23%;
+  --workbench-sidebar: 40 36% 93.5%;
+  --workbench-editor: 40 52% 96.6%;
+  --workbench-hover: 38 34% 88.5%;
+  --workbench-selection: 38 36% 84.5%;
+  --workbench-panel: 40 42% 95.2%;
+  --shadow-card: 0 18px 52px hsl(30 25% 20% / 0.07);
+  --shadow-overlay: 0 28px 80px hsl(30 25% 20% / 0.15);
+  /* Shared surface finish (the elevated tier): a top-edge micro-highlight
+     plus contact + ambient drop shadows, so floating surfaces have depth
+     instead of a flat border. --surface-float = menus/popovers/overlays;
+     --surface-modal = dialogs (stronger ambient); --surface-focus = the
+     soft 3px ring a focused surface gains. The .dark block swaps the
+     recipes for the charcoal palette. */
+  --surface-float:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.65),
+    0 1px 2px hsl(30 25% 20% / 0.07),
+    0 18px 40px -24px hsl(30 25% 20% / 0.28);
+  --surface-modal:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.65),
+    0 1px 2px hsl(30 25% 20% / 0.07),
+    0 24px 56px -16px hsl(30 25% 20% / 0.24);
+  --surface-focus: 0 0 0 3px hsl(var(--ring) / 0.13);
+  --brand-glow: 0 1px 2px hsl(30 25% 20% / 0.12);
+  --scrim: hsl(0 0% 0% / 0.45);
+  --radius: 0.5rem;
+}
+
+.dark {
+  /* Neutral charcoal surfaces for the dark theme. */
+  --background: 0 0% 7%;
+  --foreground: 0 0% 95%;
+  --card: 0 0% 12%;
+  --card-foreground: 0 0% 95%;
+  --popover: 0 0% 14%;
+  --popover-foreground: 0 0% 95%;
+  /* Dark mode primary is the Vinkius lime. */
+  --primary: 71 100% 65%;
+  --primary-foreground: 80 9% 6%;
+  --secondary: 0 0% 13%;
+  --secondary-foreground: 0 0% 95%;
+  --muted: 0 0% 13%;
+  --muted-foreground: 0 0% 64%;
+  /* Dark accent must clear the popover surface (14%) by ~6% lightness,
+     mirroring the light-mode accent-to-popover gap (90% vs 100%); at 15% the
+     hover highlight on dropdown/select items was imperceptible. */
+  --accent: 0 0% 20%;
+  --accent-foreground: 0 0% 95%;
+  --destructive: 13 100% 70%;
+  --destructive-foreground: 80 9% 6%;
+  --border: 0 0% 23%;
+  --input: 0 0% 15%;
+  --ring: 71 100% 65%;
+  /* Status tones (dark): luminous hues on charcoal, near-black ink on solids. */
+  --success: 158 64% 52%;
+  --success-foreground: 160 84% 6%;
+  --warning: 43 96% 56%;
+  --warning-foreground: 30 60% 8%;
+  --info: 198 93% 60%;
+  --info-foreground: 200 80% 8%;
+  /* Pastel avatar chip (dark): same pastel wash, dark monogram. */
+  --avatar-bg: #eef9c8;
+  --avatar-fg: #4a5a10;
+  --avatar-border: #d6e89a;
+  /* Vinking pastel tints (dark): the pastel tone as a quiet wash over the
+     card, and the tone itself as ink (pastel reads luminous on charcoal). */
+  --tint-red: color-mix(in oklab, #d9a6a6 13%, hsl(var(--card)));
+  --tint-red-soft: color-mix(in oklab, #d9a6a6 24%, hsl(var(--card)));
+  --tint-red-ink: #e8c3c3;
+  --tint-blue: color-mix(in oklab, #a9c1d5 13%, hsl(var(--card)));
+  --tint-blue-soft: color-mix(in oklab, #a9c1d5 24%, hsl(var(--card)));
+  --tint-blue-ink: #c6d7e5;
+  --tint-yellow: color-mix(in oklab, #e9d69b 12%, hsl(var(--card)));
+  --tint-yellow-soft: color-mix(in oklab, #e9d69b 22%, hsl(var(--card)));
+  --tint-yellow-ink: #f0e2b6;
+  --tint-green: color-mix(in oklab, #b8c5a8 13%, hsl(var(--card)));
+  --tint-green-soft: color-mix(in oklab, #b8c5a8 24%, hsl(var(--card)));
+  --tint-green-ink: #d0dac4;
+  --tint-purple: color-mix(in oklab, #c5aec2 13%, hsl(var(--card)));
+  --tint-purple-soft: color-mix(in oklab, #c5aec2 24%, hsl(var(--card)));
+  --tint-purple-ink: #dccbda;
+  --tint-natural: color-mix(in oklab, #c8b3a1 13%, hsl(var(--card)));
+  --tint-natural-soft: color-mix(in oklab, #c8b3a1 24%, hsl(var(--card)));
+  --tint-natural-ink: #dccbbb;
+  --workbench-titlebar: 0 0% 7%;
+  --workbench-panel: 0 0% 8.5%;
+  --workbench-activity: 0 0% 5%;
+  --workbench-activity-foreground: 0 0% 95%;
+  --workbench-activity-hover: 0 0% 12%;
+  --workbench-activity-border: 0 0% 18%;
+  /* The primary sidebar continues the shell/titlebar surface. */
+  --workbench-sidebar: 0 0% 7%;
+  --workbench-editor: 0 0% 10%;
+  --workbench-hover: 0 0% 16%;
+  --workbench-selection: 0 0% 20%;
+  --shadow-card: 0 12px 30px hsl(0 0% 0% / 0.22);
+  --shadow-overlay: 0 24px 60px hsl(0 0% 0% / 0.42);
+  --surface-float:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.04),
+    0 1px 2px hsl(0 0% 0% / 0.45),
+    0 18px 40px -24px hsl(0 0% 0% / 0.55);
+  --surface-modal:
+    inset 0 1px 0 0 hsl(0 0% 100% / 0.04),
+    0 1px 2px hsl(0 0% 0% / 0.45),
+    0 24px 56px -16px hsl(0 0% 0% / 0.62);
+  --surface-focus: 0 0 0 3px hsl(var(--ring) / 0.18);
+  --brand-glow: 0 0 0 1px hsl(var(--primary) / 0.35), 0 4px 18px -4px hsl(var(--primary) / 0.45);
+  --scrim: hsl(0 0% 0% / 0.7);
+}
+
+/* Element resets live in the BASE layer. Tailwind v4 emits utilities in a
+   cascade layer, and unlayered rules beat every layered rule regardless of
+   specificity: an unlayered `button { font: inherit }` silently erased every
+   `font-medium`/`text-xs` on every button, and `* { border-color }` every
+   border color utility. In @layer base they are defaults utilities refine. */
+@layer base {
+* {
+  border-color: hsl(var(--border));
+  box-sizing: border-box;
+  /* NOTE: intentionally NO `scrollbar-color`/`scrollbar-width` here — in
+     Chromium those standard props DISABLE every ::-webkit-scrollbar rule
+     below and fall back to the thin auto-hiding Fluent scrollbar, which
+     reads as "no scrollbar" inside fixed-height workbench panels. The
+     ::-webkit rules render a classic, always-visible scrollbar instead. */
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  min-width: 0;
+}
+
+/* Workspace shell is app-like: it fills the viewport and never scrolls the
+   page (all scrolling happens inside its panels). Guest surfaces (login,
+   device approval) are normal web pages — `:has(.guest-shell)` below drops
+   the fixed viewport height so the document grows and the native browser
+   scrollbar appears. */
+html,
+body {
+  overflow: hidden;
+}
+
+/* Only the window scrolls a guest page, so a long card (a phone, a big
+   font) can always be scrolled to its end. */
+html:has(.guest-shell) {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body:has(.guest-shell) {
+  height: auto;
+  overflow: visible;
+}
+
+body {
+  @apply font-sans text-sm;
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+  margin: 0;
+  /* Inter Variable carries an optical-size axis: auto lets each size pick
+     the cut meant for it (UI at 14px, display at 32px) — most of the
+     readability difference a web face makes over a static one. */
+  font-optical-sizing: auto;
+  text-rendering: optimizeLegibility;
+  /* NO forced `-webkit-font-smoothing: antialiased` here — see the html rule
+     below for why the platform default wins on Windows. */
+}
+
+/* DELIBERATELY NO SURFACE-GRAIN FILM. A fixed monochrome-fractal-noise layer
+   above the whole UI (the previous `body::after` at z-index 100, ~3% opacity)
+   landed ON TOP OF EVERY GLYPH — speckle over antialiased strokes reads
+   exactly as "pixelated fonts", worst in dark mode where it needed 4.5%
+   opacity to register at all. Texture on surfaces is done with per-surface
+   treatments (tints, borders, the elevated-tier shadows) that never touch
+   text rasterization. Do not reintroduce a full-screen film above content. */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:not(:disabled),
+a[href],
+[role="button"]:not([aria-disabled="true"]),
+[role="menuitem"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]),
+[role="option"]:not([aria-disabled="true"]),
+label[for],
+summary,
+select:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"],
+[aria-disabled="true"],
+:disabled {
+  cursor: not-allowed;
+}
+}
+
+/* Window drag regions for frameless titlebar integration. */
+.app-region-drag {
+  -webkit-app-region: drag;
+}
+
+.app-region-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* App shell uses a solid chrome surface; hierarchy comes from tonal steps and borders. */
+.app-shell {
+  background-color: hsl(var(--workbench-titlebar));
+}
+
+/* ── Titlebar chrome ────────────────────────────────────────────────────────
+   The header is always a dark island (the silver Vinkius mark needs a deep
+   ground), but its dark comes from the ACTIVE THEME, never a fixed black:
+     • dark mode  → the palette's own titlebar, so header and shell are one
+                    surface (Nord blue-grey, Dracula violet, Vinkius charcoal);
+     • light mode → the palette's titlebar ink (--workbench-activity*), a deep
+                    tone of the same hue as the light chrome below it.
+   `.dark` on the element keeps the dark token set and `dark:` variants; the
+   `[data-palette] .dark` / `[data-accent] .dark` selectors give that set the
+   palette's hue and accent. The ink is captured on :root, where var() still
+   resolves against the light tokens, because the element's own `.dark` set
+   redefines --workbench-activity. */
+:root {
+  --titlebar-ink: var(--workbench-activity);
+  --titlebar-ink-foreground: var(--workbench-activity-foreground);
+  --titlebar-ink-hover: var(--workbench-activity-hover);
+  --titlebar-ink-border: var(--workbench-activity-border);
+}
+
+:root:not(.dark) .titlebar-chrome {
+  --workbench-titlebar: var(--titlebar-ink);
+  --workbench-hover: var(--titlebar-ink-hover);
+  --accent: var(--titlebar-ink-hover);
+  --border: var(--titlebar-ink-border);
+  --foreground: var(--titlebar-ink-foreground);
+}
+
+/* Finish: a soft top sheen and a faint wash of the brand/accent colour behind
+   the mark, so the bar reads as lit glass in the theme's colour rather than a
+   flat slab. Painted below the content (isolated stack), never interactive. */
+.titlebar-chrome {
+  isolation: isolate;
+  background-image: linear-gradient(to bottom, hsl(var(--foreground) / 0.04), transparent 75%);
+}
+
+.titlebar-chrome::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    120px 44px at 22px 50%,
+    color-mix(in oklab, var(--vinkius-brand) 9%, transparent),
+    transparent 70%
+  );
+}
+
+::selection {
+  background: hsl(var(--primary) / 0.2);
+}
+
+/* ── MANDATORY GLOBAL SCROLLBAR ─────────────────────────────────────────────
+   Every scrollable container in the app (overflow-auto, overflow-y-auto,
+   overflow-x-auto, overflow-scroll, native document scrolling — anything)
+   MUST render a clearly visible scrollbar whenever it overflows.
+
+   These rules are intentionally global: NEVER hide, thin out, re-style or
+   re-declare scrollbars on individual pages/components.
+
+   Do NOT set `scrollbar-width`/`scrollbar-color` on elements in Chromium —
+   standard props disable every ::-webkit-scrollbar rule and fall back to the
+   thin auto-hiding Fluent scrollbar, which reads as "no scrollbar" inside
+   fixed-height workbench panels. */
+::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
+}
+
+/* Scrollbars must be VISIBLE, not hinted: the workbench panels (detail page,
+   discovery grid) scroll inside fixed-height boxes, so the thumb is the only
+   affordance. Thumb + track use a solid-enough mix of the muted token. */
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.45);
+  border-radius: var(--radius-lg);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.7);
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted-foreground) / 0.08);
+}
+
+/* Non-WebKit engines (Firefox): guarantee the same always-visible scrollbar
+   via standard properties. Scoped so Chromium keeps the ::-webkit rules. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.45)
+      hsl(var(--muted-foreground) / 0.08);
+  }
+}
+
+/* Rich Interface — a shared Tailwind component language, not one-off JSX utilities. */
+/* ── Spacing contract (one metric per role — never invent a new value) ─────────
+   Controls (Button scale):   xs h-6 px-2 · sm h-8 px-3 · default h-9 px-4 · lg h-10 px-8
+   Fields (Input/Select/…):   h-8 + px-2.5 — padding absorbed by height, never asymmetric
+   Pill (rounded-full meta):  px-1.5 py-0.5 — any text size
+   Chip (bordered, ≤ text-xs): px-2 py-0.5
+   Badge primitive:           px-2.5 py-0.5 text-xs
+   Panel/drawer header:       px-4 py-2.5 + border-b border-border
+   Diálogo (Dialog) header:   px-5 py-4 (matches the p-6 body)
+   Inline notice box:         px-3 py-2.5
+   List row compact/default:  px-3 py-2 / px-3 py-2.5
+   Table header/body cell:    h-9 px-2 / px-2 py-2.5
+   Arbitrary [Npx] spacing is forbidden — the scale has a step for every case
+   (½ = 2px, 1 = 4px, 1.5 = 6px, 2 = 8px, 2.5 = 10px, 3 = 12px, 4 = 16px). */
+:root {
+  --rich-shadow: 0 1px 2px hsl(30 25% 20% / 0.035),
+    0 18px 48px hsl(30 25% 20% / 0.065);
+  --rich-tile-shadow: 0 1px 1px hsl(30 25% 20% / 0.025),
+    0 10px 28px hsl(30 25% 20% / 0.04);
+  --rich-highlight: 71 100% 65%;
+}
+
+.dark {
+  --rich-shadow: 0 1px 0 hsl(0 0% 100% / 0.035),
+    0 24px 64px hsl(0 0% 0% / 0.3);
+  --rich-tile-shadow: 0 1px 0 hsl(0 0% 100% / 0.025),
+    0 14px 34px hsl(0 0% 0% / 0.2);
+  --rich-highlight: 71 100% 65%;
+}
+
+@layer components {
+  .response-prose {
+    @apply min-w-0 break-words text-sm leading-relaxed text-foreground;
+  }
+
+  .response-prose > :first-child { @apply mt-0; }
+  .response-prose > :last-child { @apply mb-0; }
+  .response-prose p { @apply my-2.5; }
+  .response-prose h1 { @apply mb-2.5 mt-7 text-2xl font-semibold leading-tight tracking-tighter; }
+  .response-prose h2 { @apply mb-2.5 mt-6 text-xl font-semibold leading-tight tracking-tight; }
+  .response-prose h3 { @apply mb-2 mt-5 text-base font-semibold tracking-tight; }
+  .response-prose h4 { @apply mb-1.5 mt-4 font-semibold; }
+  .response-prose ul { @apply my-2.5 list-disc space-y-0.5 pl-5; }
+  .response-prose ol { @apply my-2.5 list-decimal space-y-0.5 pl-5; }
+  .response-prose li { @apply pl-0.5; }
+  .response-prose li > p { @apply my-0; }
+  .response-prose blockquote { @apply my-3.5 rounded-lg bg-muted/25 px-4 py-2.5 text-muted-foreground; }
+  .response-prose a { @apply font-medium text-primary underline decoration-primary/30 underline-offset-4; }
+  .response-prose a:hover { @apply decoration-primary/70; }
+  .response-prose code { @apply rounded-md bg-muted/75 px-1.5 py-0.5 font-mono text-sm; }
+  .response-prose pre { @apply my-4 max-w-full overflow-x-auto rounded-lg bg-muted/55 p-4; }
+  .response-prose pre code { @apply bg-transparent p-0 text-sm leading-5; }
+  .response-prose table { @apply w-full border-collapse text-left text-sm; }
+  .response-prose th { @apply bg-card/75 px-4 py-2.5 text-sm font-medium text-muted-foreground; }
+  .response-prose td { @apply px-4 py-2.5; }
+  .response-prose tbody tr:nth-child(even) { @apply bg-card/40; }
+  .response-prose hr { @apply my-5 border-border/55; }
+  .response-prose strong { @apply font-semibold; }
+
+  /* Cross-view swapping: the outgoing surface fades while an exclusive
+     sidebar collapses, then the incoming view fades in. One canonical,
+     subtle swap — pure 280ms slide+fade (see .view-swap-enter further
+     below); never re-declare this utility in another cascade layer. */
+  .view-swap-exiting {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--animate-duration-fast) ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .view-swap-exiting {
+      transition: none;
+      opacity: 1;
+    }
+  }
+
+  /* The Rich Canvas is content flowing on the response surface — not a card.
+     Hierarchy comes from typography, spacing, shadcn separators, and the
+     semantics of each visualization. */
+
+
+
+
+
+
+
+
+
+  /* Panel head row — the band that owns a card's title and affordance.
+     The head and the body beneath it need breathing room, or the title
+     sticks to the first block. */
+
+  /* Section heading — typographic hierarchy without a container. */
+
+
+
+
+  /* Metrics form one editorial row: discrete values, never nested tiles.
+     Container-query responsive: compact type in narrow panels (sidebar),
+     full editorial scale on wide surfaces. */
+
+
+
+
+
+
+
+  /* Note — prose emphasis without a nested surface. */
+
+
+  /* Table — FLAT. A header rule, zebra tint on rows, no viewport card. */
+
+
+
+
+
+
+
+  /* Data visualizations receive space, not a decorative container. */
+
+  /* Placeholder while a lazily-loaded block renderer (e.g. the map) arrives. */
+
+  /* A map needs clipping for its tile viewport, but no card border/elevation. */
+
+
+
+  /* A routed street path, drawn in the brand color over the tiles. */
+
+  /* The straight-line placeholder shown before/without a routed geometry. */
+
+  /* Radius circles and area polygons: a light brand-tinted fill and stroke. */
+
+  /* ── Rich panels ─────────────────────────────────────────────────────────
+     The framed surface for blocks that carry their OWN head (tables, charts,
+     key/value sheets, section cards): a quiet hairline card on the raised
+     tier. Inside a section card a nested panel flattens to a hairline, so a
+     panel never stacks card-on-card. The recipes give the block renderers
+     their frame; without them, tables, charts and section cards render with
+     no frame at all. */
+
+  /* Dashboard layout: a 12-column grid inside each group; blocks claim a
+     full row, or half of one once the panel is wide enough. */
+  @container (min-width: 42rem) {
+  }
+
+  /* Trend delta beside a stat: a soft status pill, tone by direction. */
+
+  /* Table status pills — the closed vocabulary (ok/info/warn/bad/mute). */
+
+  /* Action card — one actionable surface; tone tints the frame, not the text. */
+
+  /* Callout icon tile: the tone's own ink on a low-alpha field of itself. */
+
+
+  /* Interactive block roots: containment only (each renderer owns its look). */
+
+  /* Leaflet wraps a divIcon in .leaflet-div-icon (white box + border); the
+     pin draws itself, so the wrapper must be invisible. */
+
+  /* ── Image gallery ──────────────────────────────────────────────────────── */
+
+
+
+  /* Attribution overlay — required by the images' open licenses. */
+
+  /* The whole figure is a button that opens the lightbox. */
+  @media (prefers-reduced-motion: reduce) {
+  }
+
+  /* Grid: uniform square-ish cells that reflow with width. */
+
+  /* Row: a single horizontally-scrolling strip of equal-height images.
+     NOTE: no `scrollbar-width` here — standard props would disable the global
+     ::-webkit-scrollbar rules in Chromium (see the mandatory scrollbar block). */
+
+  /* Mosaic: a dense masonry-like tiling via CSS columns; images keep aspect. */
+
+  /* Timeline — a single rail with themed nodes; no per-event card. */
+
+
+
+
+
+
+  /* Steps — numbered nodes on a rail, state shown by the node fill. */
+
+
+
+
+
+
+
+  /* Calendar — a flat month grid; the host places events on real weekdays. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+  .dark .rich-cal-event-accent { @apply bg-vinkius/15 text-vinkius; }
+
+  /* Progress — labeled bars on a faint track, no per-bar card. */
+
+
+
+
+
+
+
+  /* Key/value — a clean definition list with hairline row dividers. */
+
+
+
+
+  /* Callout — a tinted band with a colored left edge; draws attention by color. */
+
+
+
+  /* Badges — small tinted chips that flow inline; no container card. */
+
+
+
+  /* Code has its own semantic work surface, without nested card elevation. */
+
+
+
+
+
+  /* Quiz — correct/incorrect verdict icons; tones match the callout palette. */
+
+  /* Decision tree — terminal verdict tint, same tones as the callout. */
+
+  /* Flashcards — self-grade actions; tones match the callout palette. */
+
+  /* Code playground — the sandboxed frame's canvas. Uses the theme surface (not a
+     fixed white) so it follows the user's palette/mode; an authored app that paints
+     its own background covers this, and one that doesn't stays on-theme. */
+
+
+  /* Editorial prose stays readable and narrow; Markdown cannot author layout. */
+
+  /* Brand lime reads on dark surfaces only; on light the brand's deep ring tone keeps links legible. */
+  .dark .rich-prose a { @apply text-vinkius decoration-vinkius/40 hover:decoration-vinkius; }
+
+  /* Neutral list — one semantic sequence, not a stack of cards. */
+
+
+
+
+  /* Evidence is a flat bibliography with hairline rows and safe links. */
+
+
+
+
+  .prompt-surface {
+    @apply relative overflow-hidden rounded-lg border border-input/80 bg-card;
+    transition: border-color var(--animate-duration-base) var(--ease-emphasized), box-shadow var(--animate-duration-base) var(--ease-emphasized);
+    /* The elevated-tier finish, theme-swapped through the shared tokens. */
+    box-shadow: var(--surface-float);
+  }
+
+  .prompt-surface:focus-within {
+    @apply border-ring/45;
+    box-shadow: var(--surface-float), var(--surface-focus);
+  }
+
+  /* ELEVATED TIER — the shared finish for floating surfaces: menu popovers,
+     select/dropdown/hover-card contents, canvas overlays and docks. Pairs
+     with a 1px border; the layered shadow comes from the theme tokens. */
+  .surface-elevated {
+    box-shadow: var(--surface-float);
+  }
+
+  /* MODAL TIER — dialogs: the same hairline plus a stronger ambient. */
+  .surface-modal {
+    box-shadow: var(--surface-modal);
+  }
+
+  /* THE DIALOG GLASS MOTION — one recipe for every modal in the app (the
+     .dialog-glass surface and its .dialog-scrim veil, composed in
+     components/ui/dialog.tsx). Base UI paints `data-starting-style` on the
+     mount frame and `data-ending-style` on close, so both states converge on
+     the same off-style and a CSS transition plays it in either direction —
+     the handbook-recommended, interruptible pattern: a half-open close
+     reverses smoothly instead of snapping. A surface opens "in focus":
+     drift up 8px, scale 0.96→1, de-blur 6px→0, on the app's expo-out
+     signature. Reduced motion collapses the recipe to an instant swap. */
+  .dialog-glass {
+    transition:
+      opacity var(--animate-duration-base) var(--ease-emphasized),
+      transform var(--animate-duration-base) var(--ease-emphasized),
+      filter var(--animate-duration-base) var(--ease-emphasized);
+  }
+
+  .dialog-glass[data-starting-style],
+  .dialog-glass[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    filter: blur(6px);
+  }
+
+  .dialog-scrim {
+    transition: opacity var(--animate-duration-base) var(--ease-emphasized);
+  }
+
+  .dialog-scrim[data-starting-style],
+  .dialog-scrim[data-ending-style] {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dialog-glass,
+    .dialog-scrim {
+      transition: none;
+    }
+  }
+
+  .prompt-textarea {
+    @apply block max-h-48 min-h-12 w-full resize-none bg-transparent px-4 pb-2 pt-3.5 text-sm leading-5 text-foreground outline-none placeholder:text-muted-foreground/65 disabled:cursor-not-allowed disabled:opacity-60;
+    box-shadow: none !important;
+  }
+  .prompt-textarea:focus,
+  .prompt-textarea:focus-visible {
+    box-shadow: none !important;
+    outline: none !important;
+  }
+
+  .prompt-toolbar {
+    @apply flex min-h-10 items-center justify-between gap-2 px-2.5 pb-2.5 pt-0.5;
+  }
+
+  /* ── Sidebar chrome pattern; rows/sections live in components/layout/sidebar.tsx ── */
+  .sidebar-container {
+    @apply flex h-full w-full flex-col bg-workbench-sidebar;
+  }
+  .sidebar-header {
+    @apply flex h-[52px] shrink-0 items-center justify-between px-2.5 pl-3;
+  }
+  .sidebar-header-title {
+    @apply truncate text-2sm font-semibold tracking-tight text-foreground;
+  }
+  .sidebar-content {
+    @apply min-h-0 flex-1 overflow-y-auto pl-2 pr-3 pb-2 pt-3;
+  }
+
+  /* ── Left sidebar tokens: the ONLY row, glyph, group, count, divider,
+     skeleton and empty styles a left sidebar may use. Every feature sidebar
+     renders through components/layout/sidebar.tsx, so one change here moves
+     them all. Metrics: rows h-8, glyph slot 20px, label 13px medium (600 when
+     active), group labels 11px semibold. Nothing hand-rolls a row. */
+  .sidebar-row {
+    @apply relative flex h-8 items-center rounded-lg text-2sm font-medium text-foreground/75 transition-colors duration-fast ease-standard;
+  }
+  .sidebar-row:not([data-active]):not([data-disabled]):hover {
+    @apply bg-workbench-hover text-foreground;
+  }
+  .sidebar-row[data-active] {
+    @apply font-semibold text-foreground;
+  }
+  .sidebar-row[data-disabled] {
+    @apply text-muted-foreground/50;
+  }
+  .sidebar-row-button {
+    @apply relative flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg px-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring active:scale-[0.985] motion-reduce:active:scale-100;
+    transition: transform var(--animate-duration-fast) var(--ease-standard);
+  }
+  /* The 20px leading slot every row has: an icon, a mark (avatar, logo) or a
+     hued monogram, so every label starts on the same line. */
+  .sidebar-glyph {
+    @apply relative flex size-5 shrink-0 items-center justify-center text-foreground/55 transition-[color,transform] duration-fast ease-emphasized;
+  }
+  .sidebar-glyph > svg {
+    @apply size-4;
+  }
+  .sidebar-row:hover .sidebar-glyph,
+  .sidebar-row[data-active] .sidebar-glyph {
+    @apply text-foreground;
+  }
+  .sidebar-row[data-hue] .sidebar-glyph {
+    @apply text-hue-ink;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sidebar-row:not([data-disabled]):hover .sidebar-glyph {
+      transform: scale(1.08);
+    }
+  }
+  .sidebar-monogram {
+    @apply flex size-5 items-center justify-center rounded-md bg-hue-soft text-3xs font-semibold leading-none text-hue-ink;
+  }
+  /* The selection: a linen pill that glides between rows (shared layoutId)
+     with a short ink rail on its leading edge. */
+  .sidebar-active-pill {
+    @apply absolute inset-0 rounded-lg bg-workbench-selection ring-1 ring-inset ring-border/40;
+  }
+  .sidebar-active-pill::before {
+    content: "";
+    @apply absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-foreground/80;
+  }
+  .dark .sidebar-active-pill::before {
+    @apply bg-primary;
+  }
+  /* Group header: 11px semibold label, optional glyph, chevron when it folds. */
+  .sidebar-group {
+    @apply flex h-7 w-full items-center gap-1.5 rounded-md px-1.5 text-left text-2xs font-semibold tracking-tight text-muted-foreground outline-none transition-colors duration-fast ease-standard focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring;
+  }
+  button.sidebar-group:hover {
+    @apply text-foreground;
+  }
+  .sidebar-group-chevron {
+    @apply size-3 shrink-0 text-muted-foreground/70 transition-transform duration-base ease-emphasized motion-reduce:transition-none;
+  }
+  .sidebar-group-glyph {
+    @apply flex size-4 shrink-0 items-center justify-center [&>svg]:size-3.5;
+  }
+  /* Trailing count: one pill for every number a sidebar shows. */
+  .sidebar-count {
+    @apply mr-1 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-secondary px-1.5 text-3xs font-semibold tabular-nums text-muted-foreground;
+  }
+  .sidebar-count[data-tone="live"] {
+    @apply bg-primary/12 text-primary;
+  }
+  .sidebar-count[data-tone="attention"] {
+    @apply bg-warning/12 text-warning;
+  }
+  .sidebar-divider {
+    @apply my-2 h-px bg-border/60;
+  }
+  .sidebar-empty {
+    @apply px-2 py-2 text-2sm leading-5 text-muted-foreground;
+  }
+
+  /* Detail inspector labels (right details panel). Sentence case, like every
+     micro-label in the app (no uppercase type doctrine). */
+  .detail-label {
+    @apply text-2xs font-semibold tracking-tight text-muted-foreground;
+  }
+
+  /* Activity bar items (vertical icon bar on far left) - consistent tokens */
+  .activity-bar-item {
+    @apply relative flex h-11 w-full items-center justify-center rounded-lg outline-none transition-colors focus-visible:rounded-lg;
+  }
+  .activity-bar-item-surface {
+    @apply flex size-9 items-center justify-center rounded-lg text-workbench-activity-foreground/70 transition-colors;
+  }
+  .activity-bar-item-surface-hover {
+    @apply group-hover:bg-workbench-activity-hover group-hover:text-workbench-activity-foreground;
+  }
+  .activity-bar-item-active {
+    @apply rounded-lg;
+  }
+  .activity-bar-item-active-surface {
+    @apply bg-vinkius/30 text-workbench-activity-foreground group-hover:bg-vinkius/30 dark:bg-vinkius/20 dark:group-hover:bg-vinkius/20;
+  }
+
+  /* A folder row (a Space in Sessions, a Space in Boards, Pinned): the row
+     metrics of .sidebar-row, one weight up (semibold) because it parents the
+     rows below it. The folder itself opens and closes; no chevron. Its actions
+     appear under the pointer or keyboard focus. */
+  .sidebar-folder {
+    @apply flex h-8 items-center gap-2.5 rounded-lg pl-1.5 pr-1 text-2sm font-semibold text-foreground transition-colors duration-fast ease-standard;
+  }
+  .sidebar-folder:hover,
+  .sidebar-folder[data-highlighted] {
+    @apply bg-workbench-hover;
+  }
+  .sidebar-folder-toggle {
+    @apply flex min-w-0 flex-1 items-center gap-2.5 self-stretch rounded-lg pr-0.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .sidebar-folder:hover .sidebar-glyph {
+      transform: scale(1.08);
+    }
+  }
+  .sidebar-folder-action {
+    @apply flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 outline-none transition-[opacity,color,background-color] duration-fast ease-standard hover:bg-workbench-selection hover:text-foreground focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none [&>svg]:size-3.5;
+  }
+  .sidebar-folder:hover .sidebar-folder-action,
+  .sidebar-folder:focus-within .sidebar-folder-action,
+  .sidebar-folder[data-highlighted] .sidebar-folder-action,
+  .sidebar-folder-action[data-open] {
+    @apply opacity-100;
+  }
+  .sidebar-folder-action[data-open] {
+    @apply bg-workbench-selection text-foreground;
+  }
+  /* The blocks of fixed entries above the tree (Scheduled, All Spaces, All
+     boards, Settings): each its own block, a hairline under it. */
+  .sidebar-top-block {
+    @apply border-b border-border/60 py-2 first:pt-0;
+  }
+
+  /* Provider sidebar items (models sidebar) */
+  .provider-sidebar-item {
+    @apply flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors;
+  }
+  .provider-sidebar-item-selected {
+    @apply bg-accent text-accent-foreground;
+  }
+  .provider-sidebar-item-inactive {
+    @apply text-muted-foreground hover:bg-accent/70 hover:text-accent-foreground;
+  }
+}
+
+@media (min-width: 640px) {
+}
+
+/* Syntax highlighting for the `code` primitive. Token colors are derived from
+   the app theme so light/dark are handled by one rule set (single source of
+   theme), instead of shipping two conflicting highlight.js stylesheets. */
+.hljs { color: hsl(var(--foreground)); background: transparent; }
+.hljs-comment, .hljs-quote { color: hsl(var(--muted-foreground)); font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-built_in, .hljs-name, .hljs-tag { color: hsl(262 68% 62%); }
+.hljs-string, .hljs-title, .hljs-section, .hljs-attribute, .hljs-literal, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-addition { color: hsl(160 55% 42%); }
+.hljs-number, .hljs-symbol, .hljs-bullet, .hljs-meta, .hljs-link { color: hsl(28 80% 52%); }
+.hljs-title.function_, .hljs-function .hljs-title { color: hsl(210 80% 56%); }
+.hljs-attr, .hljs-variable, .hljs-selector-attr, .hljs-selector-class, .hljs-selector-id { color: hsl(340 65% 58%); }
+.hljs-deletion { color: hsl(var(--destructive)); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 700; }
+.dark .hljs-keyword, .dark .hljs-selector-tag, .dark .hljs-built_in, .dark .hljs-name, .dark .hljs-tag { color: hsl(262 90% 78%); }
+.dark .hljs-string, .dark .hljs-title, .dark .hljs-section, .dark .hljs-attribute, .dark .hljs-literal, .dark .hljs-type, .dark .hljs-addition { color: hsl(158 65% 62%); }
+.dark .hljs-number, .dark .hljs-symbol, .dark .hljs-meta, .dark .hljs-link { color: hsl(30 90% 66%); }
+.dark .hljs-title.function_, .dark .hljs-function .hljs-title { color: hsl(210 90% 72%); }
+.dark .hljs-attr, .dark .hljs-variable, .dark .hljs-selector-class, .dark .hljs-selector-id { color: hsl(340 85% 74%); }
+
+/* Leaflet popup themed to the app surface (its default CSS is white/rounded). */
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: hsl(var(--card)); color: hsl(var(--foreground));
+  box-shadow: var(--surface-float);
+}
+.leaflet-popup-content { margin: 0.6rem 0.75rem; }
+.leaflet-container { font: inherit; }
+.leaflet-container a.leaflet-popup-close-button { color: hsl(var(--muted-foreground)); }
+
+@media (prefers-reduced-motion: reduce) {
+}
+
+/* ── Motion utilities: named durations ─────────────────────────────────────
+   THE way a class picks a duration: `duration-fast` (140ms, hover/press/
+   color), `duration-base` (200ms, entrances/surfaces), `duration-layout`
+   (320ms, reflow/resize), `duration-flair` (640ms, one-shot celebrations,
+   progress fills), `duration-vanish` (80ms, exits that must not be seen).
+   Each sets BOTH the transition duration and --tw-duration, which
+   tw-animate-css's animate-in/animate-out read for animation-duration, so
+   one class drives either kind of motion. Numeric duration-140/200/... are
+   banned in feature code: they drift from motion.ts and cannot be retuned
+   from one place. Pair with `ease-emphasized` (entrances, layout) or
+   `ease-standard` (exits, color). */
+@utility duration-vanish {
+  --tw-duration: var(--animate-duration-vanish);
+  transition-duration: var(--animate-duration-vanish);
+}
+@utility duration-fast {
+  --tw-duration: var(--animate-duration-fast);
+  transition-duration: var(--animate-duration-fast);
+}
+@utility duration-base {
+  --tw-duration: var(--animate-duration-base);
+  transition-duration: var(--animate-duration-base);
+}
+@utility duration-layout {
+  --tw-duration: var(--animate-duration-layout);
+  transition-duration: var(--animate-duration-layout);
+}
+@utility duration-flair {
+  --tw-duration: var(--animate-duration-flair);
+  transition-duration: var(--animate-duration-flair);
+}
+
+/* ── Interactive surface finish ────────────────────────────────────────────
+   A clickable card/row/tile answers the pointer with DEPTH, not movement:
+   the hairline firms up and the resting shadow rises to the float tier on
+   the shared expo-out curve. Deliberately NO translate/scale on desktop —
+   a transformed layer re-rasterizes its text mid-flight (the "pixelated
+   fonts" artefact documented above), so the lift is shadow-only. Press
+   feedback stays on the coarse-pointer rule further below. */
+@utility interactive-surface {
+  transition-property: border-color, box-shadow, background-color;
+  transition-duration: var(--animate-duration-base);
+  transition-timing-function: var(--ease-emphasized);
+  &:hover {
+    border-color: hsl(var(--foreground) / 0.18);
+    box-shadow: var(--surface-float);
+  }
+  &:focus-visible {
+    outline: none;
+    border-color: hsl(var(--ring) / 0.6);
+    box-shadow: var(--surface-float), var(--surface-focus);
+  }
+}
+
+/* THE focus ring for custom controls that are not a Button: the same 3px
+   soft ring the prompt surface gains, so keyboard focus reads identically on
+   every surface. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 1px hsl(var(--ring) / 0.7), var(--surface-focus);
+  }
+}
+
+/* Streaming labels use a restrained opacity pulse instead of a decorative band.
+   The slow sine-like breathing (2.6s) reads as "alive, thinking" without ever
+   flickering; the 0.55 floor keeps the label legible at the dim extreme. */
+@utility text-shimmer {
+  display: inline-block;
+  color: hsl(var(--muted-foreground));
+  animation: shimmer-pulse 2.6s ease-in-out infinite;
+}
+
+/* The activity timeline's live label: full-strength foreground text with a
+   band of light travelling across it, left to right. It keeps the weight and
+   contrast of a settled title (a running step is the most important line on
+   screen, never the faintest) while the moving highlight says "working now".
+   The band is drawn only through the glyphs (background-clip: text). */
+@utility text-sheen {
+  display: inline-block;
+  color: transparent;
+  background-image: linear-gradient(
+    100deg,
+    hsl(var(--foreground) / 0.62) 0%,
+    hsl(var(--foreground) / 0.62) 38%,
+    hsl(var(--foreground)) 47%,
+    var(--color-vinkius-ink) 50%,
+    hsl(var(--foreground)) 53%,
+    hsl(var(--foreground) / 0.62) 62%,
+    hsl(var(--foreground) / 0.62) 100%
+  );
+  background-size: 260% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: text-sheen 2.4s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+@keyframes text-sheen {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
+}
+
+/* Skeleton blocks breathe on the same 2.6s ease-in-out family — one pulse
+   language for every loading surface, never Tailwind's abrupt 2s flash. */
+/* Soft entrance for chat messages and panels. */
+@utility animate-message-in {
+  animation: message-fade-in 200ms var(--ease-emphasized) both;
+}
+@keyframes message-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.996);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ── Toast (transient notification) enter ───────────────────────────────────
+   A toast is a LIVE moment, not a screen: it rises into the corner on the
+   shared expo-out curve and stays for its short life. No exit keyframe — the
+   dismiss removes the node (the cross-fade of the next frame is enough; a
+   toast leaving is a moment passing, not a view swapping). */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@utility skeleton-shimmer {
+  animation: shimmer-pulse 2.6s ease-in-out infinite;
+}
+
+@keyframes shimmer-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* The Loader's three typing dots: each breathes on the same alive-pulse
+   family (opacity floor stays legible) with a tiny scale, staggered 140ms via
+   the caller's own [animation-delay] — which is why these longhands never set
+   a delay themselves (the arbitrary property must always win, in any order).
+   Without this the "thinking" row's dots sat still, and a still loader reads
+   as a dead one. */
+@utility typing-dot {
+  animation-name: typing-dot-pulse;
+  animation-duration: 1.2s;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@keyframes typing-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* One-shot attention pulse for an ALREADY-present control the user just
+   re-invoked — e.g. re-picking a connector that is already on the composer's
+   strip. A brief scale bump with an accent ring that collapses and lands,
+   rather than an infinite fade: an attention call fires once and settles,
+   while loops are for "alive" indicators. The caller replays it by remounting
+   the element (bump a key), so each repeat starts cleanly from rest. */
+@utility attention-pulse {
+  animation: attention-pulse 640ms var(--ease-emphasized);
+}
+@keyframes attention-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 hsl(var(--ring) / 0);
+  }
+  35% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 4px hsl(var(--ring) / 0.4);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 hsl(var(--ring) / 0);
+  }
+}
+
+/* The Session bar's live edge: while the agent works, a brand-colored glint
+   travels along the bar's bottom hairline, so "working" reads from anywhere
+   on the page. Reduced motion keeps a still brand line. */
+@utility session-bar-live {
+  background-image: linear-gradient(90deg, transparent 0%, var(--vinkius-brand) 45%, var(--vinkius-brand) 55%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: session-bar-live 1.8s var(--ease-standard) infinite;
+}
+@keyframes session-bar-live {
+  from { background-position: -40% 0; }
+  to { background-position: 140% 0; }
+}
+
+/* The Listen action's equalizer while the Session is read aloud: three bars
+   rising out of step. Reduced motion holds them at rest heights. */
+@utility eq-bar {
+  transform-origin: bottom;
+  animation: eq-bar 0.9s ease-in-out infinite;
+}
+@keyframes eq-bar {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+
+/* The live orbit: a comet sweeping around a
+   working avatar, logo or status dot. The sweep animates the gradient's
+   angle rather than rotating the element, so it follows rounded-square
+   corners as well as circles. The ring is cut out of a solid layer with a
+   content-box mask. Reduced motion holds a still arc. */
+@property --orbit-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@utility orbit-arc {
+  padding: 2px;
+  border-radius: var(--orbit-radius, 9999px);
+  background: conic-gradient(
+    from var(--orbit-angle),
+    transparent 0turn,
+    transparent 0.4turn,
+    color-mix(in oklab, var(--orbit-tail, var(--color-vinkius-ink)) 25%, transparent) 0.62turn,
+    var(--orbit-tail, var(--color-vinkius-ink)) 0.88turn,
+    var(--orbit-head, var(--color-vinkius)) 0.985turn,
+    transparent 1turn
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: orbit-sweep 1.35s cubic-bezier(0.55, 0.15, 0.45, 0.85) infinite;
+}
+@utility orbit-track {
+  padding: 2px;
+  border-radius: var(--orbit-radius, 9999px);
+  background: color-mix(in oklab, var(--orbit-tail, var(--color-vinkius-ink)) 14%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+@utility orbit-halo {
+  border-radius: var(--orbit-radius, 9999px);
+  background: var(--orbit-head, var(--color-vinkius));
+  filter: blur(7px);
+  animation: orbit-breathe 2.4s ease-in-out infinite;
+}
+@keyframes orbit-sweep {
+  to { --orbit-angle: 360deg; }
+}
+@keyframes orbit-breathe {
+  0%, 100% { opacity: 0.1; }
+  50% { opacity: 0.3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-bar-live {
+    animation: none;
+    background-size: 100% 100%;
+  }
+
+  .eq-bar {
+    animation: none;
+  }
+
+  .orbit-arc {
+    animation: none;
+    --orbit-angle: 120deg;
+  }
+
+  .orbit-halo {
+    animation: none;
+    opacity: 0.2;
+  }
+
+  .text-shimmer {
+    animation: none;
+  }
+
+  .text-sheen {
+    animation: none;
+    background-image: none;
+    color: hsl(var(--foreground));
+  }
+
+  .typing-dot {
+    animation: none;
+  }
+
+  .attention-pulse {
+    animation: none;
+  }
+
+  .tv-noise {
+    animation: none;
+  }
+}
+
+/* ── TV static (browser empty stage) ───────────────────────────────────
+   The browser panel's frame area is a black stage while the agent browser is
+   not streaming. The fine monochrome fractal-noise tile below is laid UNDER
+   the empty-state copy (which has no background, so the grain shows through)
+   and screen-blended so it only ever adds faint light — never darkens, and
+   never touches the glyphs above it (see the surface-grain note near the top
+   of this file: texture under content is fine, a film OVER text is not). The
+   stepped translate fakes analog channel static: discrete jumps, not a smooth
+   drift, and the layer is oversized (inset: -50%) so a jump never exposes an
+   edge. */
+@utility tv-noise {
+  position: absolute;
+  inset: -50%;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.5' numOctaves='2' stitchTiles='stitch' seed='7'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='gamma' amplitude='2' exponent='2'/%3E%3CfeFuncG type='gamma' amplitude='2' exponent='2'/%3E%3CfeFuncB type='gamma' amplitude='2' exponent='2'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 160px 160px;
+  opacity: 0.2;
+  mix-blend-mode: screen;
+  animation: tv-static 0.6s steps(1, end) infinite;
+  pointer-events: none;
+}
+
+@keyframes tv-static {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-14px, 8px);
+  }
+  40% {
+    transform: translate(10px, -12px);
+  }
+  60% {
+    transform: translate(-8px, -6px);
+  }
+  80% {
+    transform: translate(12px, 10px);
+  }
+  100% {
+    transform: translate(0, 0);
+  }
+}
+
+/* ── Connector marquee (new-chat empty state) ───────────────────────────
+   Each row duplicates its content once and travels exactly one copy width
+   (-50%), so the loop is seamless. Rows never pause, not even on hover.
+   Referenced via Tailwind arbitrary animate utilities, hence a plain
+   global keyframe (not a @utility). */
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+/* CTA sheen — one band of brand light sweeps across the text, then the
+   line rests (the gradient's lime stop sits outside the visible window). */
+@keyframes cta-sheen {
+  0% { background-position: 0% 0; }
+  38% { background-position: 100% 0; }
+  100% { background-position: 100% 0; }
+}
+
+/* ── Run ticker ─────────────────────────────────────────────────────────
+   A progress signature for a running generation: one endless tape that only
+   ever GROWS — each phase's sentence joins it followed by a trail of dots,
+   the whole tape slides at constant velocity toward an ink-dark eater parked
+   at the left mouth, and everything that crosses that line is devoured for
+   good. New phases are pushed onto the right end and simply ride in. Motion
+   is driven per-frame (constant px/s, GPU-composited translate3d) so velocity
+   never stutters regardless of content changes; a static mask erases the
+   eaten region in viewport space, with a tight dissolve band ending at the
+   lips and a WIDE entrance ramp at the right edge (~160px of travel ≈ 5s).
+
+   Flow contract: NOTHING in this component animates on a timer where motion
+   is concerned. Content becomes visible by POSITION (traveling through the
+   edge ramp), so pushes can never pop or blink — there is no entrance keyframe
+   at all. The chomp is tied to one stable `chomping` flag that stays true for
+   a whole streaming run, so the jaws never restart mid-flow.
+
+   The eater is deliberately generic — a featureless ink sphere tinted by the
+   theme's own foreground token, no limbs, no silhouette of any licensed
+   character.
+
+   The chomp runs on a 460ms period ≈ the time the tape needs to deliver one
+   pellet to the mouth (30 px/s ÷ ~14 px/dot), so bites land ON the dots. */
+
+/* Centered radial gradient: rotation-invariant, so however wide the mouth
+   gapes the two jaws still shade as ONE sphere, never two misaligned bowls.
+   Ink from the theme itself: near-black on light, near-white on dark. */
+.pacman-jaw {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle closest-side,
+    hsl(var(--foreground)) 0%,
+    hsl(var(--foreground)) 62%,
+    hsl(var(--foreground) / 0.82) 100%
+  );
+  box-shadow: inset 0 0 5px hsl(0 0% 50% / 0.25);
+}
+
+.pacman-body {
+  filter:
+    drop-shadow(0 0 0.5px hsl(0 0% 0% / 0.35))
+    drop-shadow(0 1.5px 2px hsl(0 0% 0% / 0.22));
+}
+
+/* Expressive chomp with an asymmetric stroke: the jaw drops fast and settles
+   open (decelerating reach), then accelerates into the snap — the closing
+   carries the easing, like a real bite. 42° reads wide without distorting. */
+@keyframes pacman-chomp-top {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.17, 0.67, 0.35, 1); }
+  52% { transform: rotate(-42deg); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.4); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes pacman-chomp-bottom {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.17, 0.67, 0.35, 1); }
+  52% { transform: rotate(42deg); animation-timing-function: cubic-bezier(0.7, 0, 0.9, 0.4); }
+  100% { transform: rotate(0deg); }
+}
+
+.animate-pacman-top { animation: pacman-chomp-top 460ms infinite; }
+.animate-pacman-bottom { animation: pacman-chomp-bottom 460ms infinite; }
+
+/* One gradient, three cinematic zones, fixed in viewport space:
+   1. left of the mouth — eaten, erased forever;
+   2. a tight 10px dissolve band ending AT the lips — food survives until it
+      is actually inside the mouth, then melts into the bite;
+   3. a ~160px entrance ramp at the right edge — pushed content reveals
+      itself by TRAVELING through this ramp (~5s at tape velocity). This is
+      the entire entrance: position-based, so it can never pop or blink. */
+.run-mask {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    transparent var(--mouth-x),
+    #000 calc(var(--mouth-x) + 10px),
+    #000 calc(100% - 170px),
+    transparent calc(100% - 12px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    transparent var(--mouth-x),
+    #000 calc(var(--mouth-x) + 10px),
+    #000 calc(100% - 170px),
+    transparent calc(100% - 12px),
+    transparent 100%
+  );
+}
+
+/* Soft energy halo parked at the bite point. The translate(-50%,-50%)
+   lives HERE (not in a Tailwind class) so the centering transform and any
+   future keyframes never fight over the same property. */
+.run-mouth-glow {
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+    closest-side,
+    hsl(0 0% 100% / 0.28),
+    hsl(0 0% 100% / 0.08) 55%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pacman-top,
+  .animate-pacman-bottom {
+    animation: none;
+  }
+}
+
+/* Guest surfaces (login, OAuth callback) — the guest shell,
+   re-tokenized for the workbench design system. */
+.guest-shell {
+  position: relative;
+  min-height: 100vh;
+  overflow: clip;
+  isolation: isolate;
+  color: hsl(var(--foreground));
+  background: hsl(var(--background));
+}
+
+/* Wordmark on the left, language and theme on the right. */
+.guest-shell__bar {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  height: 4rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+}
+
+.guest-shell__wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100vh;
+  max-width: 80rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 5.5rem 1.5rem 3rem;
+  opacity: 0;
+  transform: translateY(0.75rem);
+  transition:
+    opacity 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.guest-shell--visible .guest-shell__wrap {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@media (max-width: 640px) {
+  /* The top padding leaves the bar its own row. */
+  .guest-shell__wrap {
+    padding: 5rem 1.25rem 2rem;
+  }
+}
+
+/* Infinite compatibility-logo track (duplicated content, -50% loop). */
+@keyframes logo-marquee-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.logo-marquee__track {
+  animation: logo-marquee-scroll 35s linear infinite;
+  width: max-content;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-marquee__track {
+    animation: none;
+  }
+
+  .guest-shell__wrap {
+    transition: none;
+  }
+}
+
+/* Compatibility logos: no border. Shared (mono) marquee is dark in light mode
+   and clear in dark mode; the login marquee is always clear (white). */
+.logo-marquee__logo {
+  opacity: 0.9;
+  border: none;
+  border-radius: 0;
+  transition: opacity var(--animate-duration-base) var(--ease-standard);
+}
+
+
+.logo-marquee__logo--mono {
+  filter: brightness(0);
+  transition: opacity var(--animate-duration-base) var(--ease-standard), filter var(--animate-duration-base) var(--ease-standard);
+}
+
+.dark .logo-marquee__logo--mono {
+  filter: brightness(0) invert(1);
+}
+
+.logo-marquee__logo:hover {
+  opacity: 1;
+}
+
+/* ── PromptExamplesShowcase (chat fade-in) ──────────────────────────────── */
+@keyframes chat-fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.chat-fade-in {
+  animation: chat-fade-in var(--animate-duration-layout) var(--ease-emphasized);
+}
+
+@keyframes showcase-bounce {
+  0%, 80%, 100% { transform: scale(0.6); }
+  40% { transform: scale(1); }
+}
+
+.showcase-bounce-dot {
+  animation: showcase-bounce 1.4s infinite ease-in-out both;
+}
+
+/* The prompt-showcase-feed scrollbars are owned by the global mandatory
+   ::-webkit scrollbar rules — never re-declare them per component.
+   (The dark theme shares the same global scrollbar.) */
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-fade-in { animation: none; }
+  .showcase-bounce-dot { animation: none; }
+}
+
+@layer base {
+/* Mobile safety net */
+html, body {
+  overflow-x: hidden;
+}
+
+/* Smooth touch scrolling for horizontal table/list overflow */
+.overflow-x-auto,
+.overflow-x-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Respect device safe areas on notched phones */
+.app-shell {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Faster, predictable taps on touch devices (no 300ms double-tap delay). */
+button, [role="button"], a, input, select, textarea {
+  touch-action: manipulation;
+}
+
+
+/* Mobile polish — Spotify-grade micro-interactions */
+:root {
+  /* Touch press overshoot (coarse pointers only, see the press rule below). */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Smooth, momentum scrolling everywhere on touch */
+* {
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Hide scrollbars but keep functionality (clean mobile look) */
+.scrollbar-none,
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Press feedback on interactive controls. Text links get the color
+   transitions but never the press-scale — a shrinking whole line of text
+   reads as a rendering glitch on desktop, not as a pressed button. The
+   press-scale itself is touch-only: on a mouse desktop every click
+   rasterized the label mid-transform for 120ms (the very "fonts look
+   pixelated" effect), while a coarse pointer has no hover state to lean on. */
+button, [role="button"] {
+  transition: transform 120ms var(--ease-spring), background-color var(--animate-duration-fast) var(--ease-standard), color var(--animate-duration-fast) var(--ease-standard), opacity var(--animate-duration-fast) var(--ease-standard);
+}
+@media (pointer: coarse) {
+  button:active, [role="button"]:active {
+    transform: scale(0.96);
+  }
+}
+a {
+  transition: background-color var(--animate-duration-fast) var(--ease-standard), color var(--animate-duration-fast) var(--ease-standard), opacity var(--animate-duration-fast) var(--ease-standard);
+}
+}
+
+/* View swap enter — pure cross-fade. This is the FALLBACK path only: on
+   browsers with the View Transitions API the center <main> is tagged
+   `view-transition-name: center-swap` and MainLayout wraps the view change in
+   startViewTransition, so the cross-fade below carries the swap and this
+   keyframe is suppressed (html:active-view-transition guard) to avoid a double
+   motion.
+
+   Opacity-only ON PURPOSE — the swap layer must never translate. The
+   freshly-mounted page already animates its own content in via <Reveal>
+   (a staggered 6px rise per block). If the container ALSO slid vertically the
+   two nested transforms would compound on the same pixels and the entrance
+   read as a tremble; a transform on the big center layer additionally forces a
+   full re-rasterize of its text mid-flight (the pixelated-fonts artefact noted
+   on `interactive-surface`). Fading the container and letting the Reveal
+   stagger own the vertical motion is the clean, one-movement entrance. */
+.view-swap-enter {
+  animation: viewSwapIn var(--animate-duration-layout) var(--ease-emphasized) both;
+}
+@keyframes viewSwapIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── View Transitions API — feature/view swap ──────────────────────────────
+   The center canvas is promoted to its own transition layer so only the
+   workspace cross-fades. The rest of the shell (sidebars, header) stays under
+   the default root snapshot, so it cross-fades too and an exclusive-sidebar
+   collapse reads as part of the same motion rather than a separate cut.
+   Both snapshots are OPACITY-ONLY. The outgoing view eases out fast (no slide
+   — sliding a departing screen reads as sluggish); the incoming one fades in
+   while its own <Reveal> children cascade up on the shared expo-out curve, so
+   the vertical motion belongs to the content, not the container. Sliding the
+   container here too would stack a second translate on the same pixels as the
+   Reveals and read as a tremble, and would re-rasterize the center's text
+   mid-flight. */
+main[data-center-swap] {
+  view-transition-name: center-swap;
+}
+::view-transition-group(center-swap) {
+  /* Neutralize the group's default size/position morph: a new page with a
+     different scroll height would otherwise resize-animate the box under the
+     cross-fade, adding a visible resize jitter to the swap. The snapshots are
+     placed in the group as-is; only their opacity moves (rules below). */
+  animation: none;
+}
+/* Target the snapshots directly (NOT `:only-child`): during a normal old→new
+   swap both snapshots exist, so an `:only-child` rule never matched and the
+   browser's DEFAULT snapshot animation ran instead — the group morphing size
+   plus its built-in slide, which is what read as a tremble. Stating the
+   cross-fade explicitly keeps it a pure opacity dissolve on every navigation. */
+::view-transition-old(center-swap) {
+  animation: centerSwapOut 140ms var(--ease-standard) both;
+}
+::view-transition-new(center-swap) {
+  animation: centerSwapIn 220ms var(--ease-emphasized) both;
+}
+@keyframes centerSwapOut {
+  to { opacity: 0; }
+}
+@keyframes centerSwapIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* While the API drives the swap, the fallback keyframe must not also run on
+   the freshly-mounted view (it would stack a second fade on the cross-fade).
+   router.ts adds `.view-transitioning` to <html> before startViewTransition and
+   removes it on finished, so this guard is self-clearing. (The previous
+   `html:active-view-transition` is not a real pseudo-class: the selector never
+   matched and both motions stacked, causing the flicker on every navigation.) */
+html.view-transitioning .view-swap-enter {
+  animation: none;
+}
+/* Appearance changes (mode/palette/accent) cross-fade the whole document as one
+   surface on the house layout duration — slow enough to read as a deliberate
+   change of light, never a flash. Scoped by theme-transition.ts. */
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation-duration: var(--animate-duration-layout);
+  animation-timing-function: var(--ease-standard);
+}
+
+/* Overlay entrance/exit character — the detail that separates "works" from
+   "Linear". tw-animate-css emits `animation: enter/exit ... var(--tw-ease, ease)`,
+   so every dropdown/popover/tooltip/hover-card/select settled on the browser's
+   default `ease` (decelerates early, dies at the end) — mechanical, never crisp.
+   And exits only faded (no zoom-out), so a closing overlay lost the depth its
+   zoom-in entrance established.
+   Fix, centralized for all five primitives: their content surfaces carry
+   `data-slot="<x>-content"` (Base UI), so `[data-slot$='-content']` targets
+   exactly those and never the menu ITEMS inside them (which also carry
+   data-open, for submenu highlight — those must NOT get the popup easing).
+   - ENTER on the shared expo-out curve (--ease-emphasized): fast attack, long
+     settle — the signature crisp feel, matching the view-transition and pills.
+   - EXIT on --ease-standard, so the fade settles smoothly; the exit stays
+     snappier than the enter (duration-100 vs 150, set per-primitive in TSX).
+   `animation-timing-function` on the element overrides what the keyframes
+   declare (the `enter`/`exit` keyframes set `ease`), which is the point.
+   !important is deliberate: it lets these component-layer rules reliably beat
+   the utilities-layer `animate-in`/`animate-out` regardless of emission order.
+   Scoped to `not (prefers-reduced-motion)` so it never fights the global
+   reduced-motion collapse below (which zeroes animation-duration). */
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-open][data-slot$='-content'],
+  [data-state='delayed-open'][data-slot$='-content'] {
+    animation-timing-function: var(--ease-emphasized) !important;
+  }
+  [data-closed][data-slot$='-content'] {
+    animation-timing-function: var(--ease-standard) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(center-swap),
+  ::view-transition-old(center-swap),
+  ::view-transition-new(center-swap) {
+    animation: none;
+  }
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Notch / safe area top for header */
+.app-shell {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Bottom sheet drag handle polish */
+.sheet-handle {
+  width: 40px;
+  height: 5px;
+  border-radius: 999px;
+  background: hsl(var(--muted-foreground) / 0.35);
+}
+
+@layer base {
+/* Elite mobile polish extras */
+/* Font smoothing belongs to the platform, not to us. Forcing
+   `-webkit-font-smoothing: antialiased` (grayscale AA) made 10–14px UI text
+   thin and grey on Windows at 1× scaling, where subpixel (ClearType) AA is
+   materially crisper; macOS/iPad render grayscale AA either way and Linux
+   Firefox keeps its own subpixel rasterizer. `auto` wins everywhere a
+   subpixel rasterizer exists and loses nothing elsewhere. */
+html {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+  text-rendering: optimizeLegibility;
+}
+body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+nav, [role="navigation"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Interaction & focus discipline:
+   - focus is styled ONLY by each component's own focus-visible classes
+     (button ring-1, surfaces 3px tint) — no global blanket ring that would
+     override them by cascade;
+   - press-scale applies to buttons/role="button" only, never text links;
+   - icons/photos render on the compositor's default resampling — forced
+     image-rendering sharpening degrades photos for no real gain on 1x. */
+*:focus-visible {
+  outline: none;
+}
+}
+
+/* ---------------------------------------------------------------- React Flow
+   The execution-plane trace graph (and the canvas branch overlay) is a React
+   Flow v12 surface. The library's own CSS ships LIGHT-ONLY defaults
+   (`--xy-*` hooks; its dark block is scoped to `.react-flow.dark`, which this
+   app never uses — it themes via `.dark` on <html>). Map the library's hooks
+   onto the app's palette: every `--color-*` below re-resolves under `.dark`,
+   so ONE rule themes the minimap, controls, grid and edges in both modes. */
+.react-flow {
+  /* the pane itself stays transparent — the card behind it owns the surface */
+  --xy-background-color: transparent;
+  --xy-background-pattern-color: var(--color-border);
+  /* minimap + its viewport mask + node chips */
+  --xy-minimap-background-color: var(--color-card);
+  --xy-minimap-mask-background-color: var(--color-muted);
+  --xy-minimap-node-background-color: var(--color-muted-foreground);
+  /* zoom/pan controls — the same card surface as the minimap, so the two read
+     as one instrument cluster in either theme */
+  --xy-controls-button-background-color: var(--color-card);
+  --xy-controls-button-background-color-hover: var(--color-accent);
+  --xy-controls-button-border-color: var(--color-border);
+  --xy-controls-button-color: var(--color-foreground);
+  /* edges between steps / sub-runs */
+  --xy-edge-stroke: var(--color-muted-foreground);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   APPEARANCE (Kilo-style): palettes, accents, vibrancy, text sizes
+   ---------------------------------------------------------------------------
+   Painted by the appearance store via data attributes on <html>:
+     data-palette  → the "Color theme" (overrides every shadcn/workbench token)
+     data-accent   → the "Accent color" override (theme = palette default)
+     data-vibrancy → translucent + blurred sidebar backgrounds
+   Font sizes ride custom properties the store sets inline on <html>:
+     --app-interface-scale (relative to the default interface size) and
+     --app-chat-font-size (absolute px for messages + composer).
+   The `vinkius` palette block duplicates :root/.dark so switching palettes
+   always paints a complete token set (never a half-restored state).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Interface scale: the whole rem-based UI proportionally follows the slider
+   (13px is the default → scale 1, no visual change). */
+@layer base {
+  html {
+    font-size: calc(16px * var(--app-interface-scale, 1));
+  }
+}
+
+/* ── Chat text size ─────────────────────────────────────────────────────────
+   The chat surface scales as ONE unit from --app-chat-font-size: the answer
+   prose, the run timeline, and the composer all ride the same base, and every
+   differentiated size inside them is an em multiple of that base — so moving
+   the slider scales a code block, a table, a heading, a timeline clock and a
+   duration label proportionally, never just the composer input.
+   Unlayered: these beat the layered `text-sm`/`text-xs`/`text-2xs` @apply and
+   the Tailwind size utilities in .response-prose/.prompt-textarea and the
+   generation chain, so the sizes below are authoritative on the chat surface. */
+.response-prose,
+.prompt-textarea,
+[data-slot="generation-chain"] {
+  font-size: var(--app-chat-font-size, 14px);
+}
+
+/* Answer prose sub-sizes, as em of the chat base (preserves today's exact
+   24/20/16/14px sizes at the 14px default; scales proportionally above it).
+   Line-heights ride the same em so a code block or table tightens/loosens with
+   the type instead of keeping a fixed rem leading. */
+.response-prose h1 { font-size: 1.714em; }
+.response-prose h2 { font-size: 1.429em; }
+.response-prose h3 { font-size: 1.143em; }
+.response-prose h4 { font-size: 1em; }
+.response-prose code,
+.response-prose pre code,
+.response-prose th,
+.response-prose td {
+  font-size: 1em;
+  line-height: 1.429;
+}
+.response-prose pre { font-size: 1em; }
+.response-prose table { font-size: 1em; line-height: 1.429; }
+
+/* Timeline sub-sizes, as em of the chain base (11/12/13/14px at the 14px
+   default) — the run's clocks, durations, and narration rows move with the
+   chat size instead of freezing on the interface rem scale. */
+[data-slot="generation-chain"] .text-2xs { font-size: 0.786em; }
+[data-slot="generation-chain"] .text-xs { font-size: 0.857em; }
+[data-slot="generation-chain"] .text-2sm { font-size: 0.929em; }
+[data-slot="generation-chain"] .text-sm { font-size: 1em; }
+[data-slot="generation-chain"] .text-base { font-size: 1.143em; }
+
+/* ── Vibrancy: translucent sidebar surfaces ────────────────────────────────── */
+[data-vibrancy="on"] .bg-workbench-sidebar,
+[data-vibrancy="on"] .bg-workbench-panel {
+  background-color: color-mix(in oklab, hsl(var(--workbench-sidebar)) 70%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
+}
+
+/* Interior sticky surfaces stay SOLID. The vibrancy above is for window-chrome
+   surfaces that sit against the app background; it must never leak onto an
+   element painted above scrolled content — that is what made the sidebar's
+   sticky "Scheduled" header translucent over the rows sliding underneath it.
+   Chrome classes (.bg-workbench-sidebar/.bg-workbench-panel) are therefore
+   banned from interior sticky headers: they carry this class instead. */
+.sidebar-sticky-surface {
+  background-color: var(--color-workbench-sidebar);
+  /* Owns the scroller's top space: a sticky element pins at the scroller's
+     CONTENT edge, so any padding-top on the scroller would stay exposed as a
+     strip where rows ghost through above the pinned bar. The scroller pairs
+     with .sidebar-content--sticky-led (padding-top: 0) and the 12px lives
+     INSIDE this solid surface instead, keeping rows in place at rest and the
+     strip covered when pinned. Values mirror .sidebar-content's pt-3. */
+  padding-top: 12px;
+}
+
+/* Scroller variant for sticky-led content: the leading sticky surface owns
+   the top space, so the scroller carries no top padding of its own. */
+.sidebar-content--sticky-led {
+  padding-top: 0;
+}
+
+/* ── Vinking hues ─────────────────────────────────────────────────────────
+   ONE mechanism hands a surface its pastel hue. A component reads four
+   variables — --hue-wash (fill), --hue-soft (chip/selected), --hue-ink
+   (legible text/icon) and --hue-mark (the official pastel: dots, rules) —
+   always with a neutral fallback, so an untoned surface stays on the theme.
+   Two ways to set them:
+     data-hue="<hue>"   one surface picks its hue explicitly;
+     .hue-cycle         a grid/list hands the six hues out to its children
+                         in order, so no hue becomes "the default".
+   The cycle skips a child that carries its own data-hue, so an explicit
+   choice always wins. Values come from the per-theme --tint-* tokens, so the
+   dark theme repaints them with no extra rule.
+[data-hue="red"],
+.hue-cycle > :nth-child(6n + 1):not([data-hue]) {
+  --hue-wash: var(--tint-red);
+  --hue-soft: var(--tint-red-soft);
+  --hue-ink: var(--tint-red-ink);
+  --hue-mark: var(--color-tint-red-tone);
+}
+[data-hue="blue"],
+.hue-cycle > :nth-child(6n + 2):not([data-hue]) {
+  --hue-wash: var(--tint-blue);
+  --hue-soft: var(--tint-blue-soft);
+  --hue-ink: var(--tint-blue-ink);
+  --hue-mark: var(--color-tint-blue-tone);
+}
+[data-hue="yellow"],
+.hue-cycle > :nth-child(6n + 3):not([data-hue]) {
+  --hue-wash: var(--tint-yellow);
+  --hue-soft: var(--tint-yellow-soft);
+  --hue-ink: var(--tint-yellow-ink);
+  --hue-mark: var(--color-tint-yellow-tone);
+}
+[data-hue="green"],
+.hue-cycle > :nth-child(6n + 4):not([data-hue]) {
+  --hue-wash: var(--tint-green);
+  --hue-soft: var(--tint-green-soft);
+  --hue-ink: var(--tint-green-ink);
+  --hue-mark: var(--color-tint-green-tone);
+}
+[data-hue="purple"],
+.hue-cycle > :nth-child(6n + 5):not([data-hue]) {
+  --hue-wash: var(--tint-purple);
+  --hue-soft: var(--tint-purple-soft);
+  --hue-ink: var(--tint-purple-ink);
+  --hue-mark: var(--color-tint-purple-tone);
+}
+[data-hue="natural"],
+.hue-cycle > :nth-child(6n + 6):not([data-hue]) {
+  --hue-wash: var(--tint-natural);
+  --hue-soft: var(--tint-natural-soft);
+  --hue-ink: var(--tint-natural-ink);
+  --hue-mark: var(--color-tint-natural-tone);
+}
+
+/* ── A2UI surfaces ─────────────────────────────────────────────────────────
+   Agent-composed screens. Layout containers are
+   invisible and carry no padding (the A2UI leaf-margin law, expressed as
+   gaps); visible components own their frame. A Row sizes each item by what it
+   holds: inline items (badges, buttons, icons, avatars) keep their content
+   width, text fills the remaining space, and blocks (cards, charts, tables,
+   forms) share the row and wrap to a stack on a narrow container. */
+@layer components {
+  .a2ui-surface {
+    @apply relative isolate my-2 min-w-0 py-3;
+  }
+
+  .a2ui-column { @apply flex min-w-0 flex-col gap-4; }
+  .a2ui-column-item { @apply min-w-0; }
+  /* A section title reads with the content it names, not a full gap away. */
+  .a2ui-column-item:has(> * > .a2ui-heading) + .a2ui-column-item:has(> * > .a2ui-caption) { @apply -mt-2.5; }
+  .a2ui-card .a2ui-column { @apply gap-3; }
+
+  .a2ui-row { @apply flex min-w-0 flex-wrap gap-3; }
+  .a2ui-row-item { @apply flex min-w-0 flex-[0_1_auto] flex-col; }
+  .a2ui-row-item > * > * { @apply min-w-0; }
+  .a2ui-row-item:has(> * > [data-a2ui-flow="fill"]) { @apply flex-[1_1_10rem]; }
+  .a2ui-row-item:has(> * > [data-a2ui-flow="block"]) { @apply flex-[1_1_15rem]; }
+  .a2ui-row-item:has(> * > [data-a2ui-flow="block"]) > * > * { @apply flex-1; }
+  .a2ui-row-item:has(> * > [data-a2ui-weight="1"]) { flex-grow: 1; }
+  .a2ui-row-item:has(> * > [data-a2ui-weight="2"]) { flex-grow: 2; }
+  .a2ui-row-item:has(> * > [data-a2ui-weight="3"]) { flex-grow: 3; }
+  .a2ui-row-item:has(> * > [data-a2ui-weight="4"]) { flex-grow: 4; }
+  .a2ui-row-item:has(> * > [data-a2ui-weight="5"]) { flex-grow: 5; }
+  .a2ui-row-item:has(> * > [data-a2ui-weight="6"]) { flex-grow: 6; }
+
+  .a2ui-list { @apply flex min-w-0 flex-col gap-2; }
+  .a2ui-list-horizontal {
+    @apply -mx-1 flex min-w-0 snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent 0, #000 0.75rem, #000 calc(100% - 2rem), transparent 100%);
+  }
+  .a2ui-list-horizontal::-webkit-scrollbar { display: none; }
+  .a2ui-list-horizontal > .a2ui-list-item { @apply w-[min(15rem,78%)] shrink-0 snap-start; }
+  .a2ui-list-item > * > * { @apply h-full; }
+
+  /* Card: the Rich panel frame. A card inside a card draws an inner outline
+     instead of a second elevated surface; a domain panel inside a card drops
+     its own frame so content never sits in a box inside a box. */
+  .a2ui-card {
+    @apply relative flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-4 shadow-raised;
+    @apply transition-[border-color,box-shadow] duration-base ease-emphasized hover:border-border;
+  }
+  .a2ui-card .a2ui-card { @apply rounded-lg border-border/50 bg-transparent p-3 shadow-none; }
+  .a2ui-card .rich-panel { @apply rounded-none border-0 bg-transparent shadow-none; }
+  .a2ui-card .rich-panel > .rich-panel-head { @apply px-0 pt-0; }
+  .a2ui-card .rich-panel-body { @apply px-0 pb-0; }
+
+  .a2ui-heading { @apply flex min-w-0 flex-col gap-0.5; }
+  .a2ui-heading-1 { @apply text-lg font-bold leading-6 tracking-tight text-foreground; }
+  .a2ui-heading-2 { @apply text-base font-semibold leading-6 tracking-tight text-foreground; }
+  .a2ui-heading-3 { @apply text-sm font-semibold leading-5 tracking-tight text-foreground; }
+  .a2ui-caption { @apply text-xs leading-5 text-muted-foreground; }
+  .a2ui-text-inline { @apply min-w-0 truncate; }
+
+  .a2ui-field { @apply flex min-w-0 flex-col gap-1.5; }
+  .a2ui-field-label { @apply text-xs font-medium text-muted-foreground; }
+  .a2ui-field-errors {
+    @apply flex flex-col gap-0.5 text-2xs font-medium text-destructive;
+    @apply motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 duration-fast ease-emphasized;
+  }
+
+  .a2ui-chip {
+    @apply focus-ring inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3 py-1 text-xs font-medium text-muted-foreground;
+    @apply transition-[background-color,border-color,color,transform] duration-fast ease-standard hover:border-foreground/25 hover:text-foreground active:scale-[0.97];
+  }
+  .a2ui-chip[aria-checked="true"] { @apply border-vinkius bg-vinkius text-vinkius-foreground hover:text-vinkius-foreground; }
+
+  .a2ui-radio {
+    @apply relative flex size-4 shrink-0 items-center justify-center rounded-full border border-input transition-colors duration-fast ease-standard;
+  }
+  .a2ui-radio[data-checked="true"] { @apply border-primary; }
+  .a2ui-radio[data-checked="true"]::after {
+    content: "";
+    @apply size-2 rounded-full bg-primary motion-safe:animate-in motion-safe:zoom-in-50 duration-fast ease-emphasized;
+  }
+
+  .a2ui-image { @apply relative block max-w-full overflow-hidden border border-border/40 bg-muted/40; }
+  .a2ui-image img { @apply size-full transition-[opacity,transform,filter] duration-layout ease-emphasized; }
+  .a2ui-image[data-loaded="false"] img { @apply scale-[1.02] opacity-0 blur-sm; }
+  .a2ui-image[data-loaded="false"]::before {
+    content: "";
+    @apply absolute inset-0 animate-pulse bg-muted/70;
+  }
+  .a2ui-image[data-zoomable="true"] { @apply cursor-zoom-in; }
+  .a2ui-image[data-zoomable="true"]:hover img { @apply scale-[1.015]; }
+
+  /* Grid: equal cells; columns drop with the answer's width, not the viewport's. */
+  .a2ui-grid-host { @apply min-w-0; container-type: inline-size; }
+  .a2ui-grid { @apply grid min-w-0 gap-3; grid-template-columns: repeat(var(--a2ui-grid-columns, 3), minmax(0, 1fr)); }
+  .a2ui-grid[data-columns="1"] { --a2ui-grid-columns: 1; }
+  .a2ui-grid[data-columns="2"] { --a2ui-grid-columns: 2; }
+  .a2ui-grid[data-columns="3"] { --a2ui-grid-columns: 3; }
+  .a2ui-grid[data-columns="4"] { --a2ui-grid-columns: 4; }
+  @container (max-width: 40rem) { .a2ui-grid[data-columns="4"] { --a2ui-grid-columns: 2; } .a2ui-grid[data-columns="3"] { --a2ui-grid-columns: 2; } }
+  @container (max-width: 26rem) { .a2ui-grid { --a2ui-grid-columns: 1 !important; } }
+  .a2ui-grid-item { @apply flex min-w-0 flex-col; }
+  .a2ui-grid-item > *, .a2ui-grid-item > * > * { @apply min-w-0 flex-1; }
+  .a2ui-grid-item > * { @apply flex flex-col; }
+
+  /* Accordion: one framed stack; hairlines between sections. */
+  .a2ui-accordion { @apply flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/60 bg-card shadow-raised; }
+  .a2ui-accordion-item { @apply min-w-0 border-b border-border/50 last:border-b-0; }
+  .a2ui-accordion-trigger {
+    @apply flex w-full items-center gap-3 px-4 py-3 text-sm font-semibold text-foreground;
+    @apply transition-colors duration-fast ease-standard hover:bg-muted/40;
+  }
+  .a2ui-accordion-panel { @apply px-4 pt-0.5 pb-4 text-sm text-foreground; }
+  .a2ui-card .a2ui-accordion { @apply rounded-lg shadow-none; }
+
+  /* Switch: a settings row; the frame tints when the setting is on. */
+  .a2ui-switch-row {
+    @apply flex min-w-0 items-center gap-4 rounded-lg border border-border/60 px-3.5 py-2.5;
+    @apply transition-[border-color,background-color] duration-base ease-standard hover:border-border;
+  }
+  .a2ui-switch-row[data-checked="true"] { @apply border-primary/40 bg-primary/[0.04]; }
+
+  /* Status badge: a light beside the label; live tones pulse a halo. */
+  .a2ui-status { @apply inline-flex items-center gap-1.5 text-xs font-medium text-foreground; }
+  .a2ui-status-dot { @apply relative size-2 shrink-0 rounded-full bg-muted-foreground/60; }
+  .a2ui-status[data-hue="accent"] .a2ui-status-dot { @apply bg-vinkius; }
+  .a2ui-status[data-hue="success"] .a2ui-status-dot { @apply bg-success; }
+  .a2ui-status[data-hue="warning"] .a2ui-status-dot { @apply bg-warning; }
+  .a2ui-status[data-hue="danger"] .a2ui-status-dot { @apply bg-destructive; }
+  .a2ui-status:not([data-hue="default"]) .a2ui-status-dot::after {
+    content: "";
+    @apply absolute inset-0 rounded-full bg-inherit opacity-60 motion-safe:animate-ping;
+    animation-duration: 2.2s;
+  }
+
+  /* Metric: the KPI card. The sparkline draws in, the target bar grows. */
+  .a2ui-metric {
+    @apply relative flex min-w-0 flex-col rounded-xl border border-border/60 bg-card px-4 py-3.5 shadow-raised;
+    @apply transition-[border-color,box-shadow,transform] duration-base ease-emphasized hover:border-border hover:shadow-md;
+  }
+  .a2ui-card .a2ui-metric { @apply rounded-lg shadow-none; }
+
+  /* SegmentedControl: one track, a pill gliding to the chosen segment. */
+  .a2ui-segmented { @apply max-w-full overflow-x-auto rounded-lg bg-muted/60 p-0.5; scrollbar-width: none; }
+  .a2ui-segmented::-webkit-scrollbar { display: none; }
+  .a2ui-segmented [data-slot="toggle-group-item"] > span:first-child:not(:last-child) { @apply bg-background shadow-sm ring-1 ring-border/40 dark:bg-muted; }
+
+  /* DateRangePicker presets. */
+  .a2ui-preset {
+    @apply focus-ring flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground;
+    @apply transition-colors duration-fast ease-standard hover:bg-muted/60 hover:text-foreground;
+  }
+  .a2ui-preset[data-active="true"] { @apply bg-muted text-foreground; }
+
+  /* Stepper: rail of numbered steps, a progress hairline, the active step's content. */
+  .a2ui-stepper { @apply flex min-w-0 flex-col overflow-hidden rounded-xl border border-border/60 bg-card shadow-raised; }
+  .a2ui-card .a2ui-stepper { @apply rounded-lg shadow-none; }
+  .a2ui-stepper-rail { @apply flex min-w-0 gap-4 overflow-x-auto px-4 pt-3.5 pb-3; scrollbar-width: none; }
+  .a2ui-stepper-rail::-webkit-scrollbar { display: none; }
+  .a2ui-step { @apply flex min-w-0 shrink-0 items-center; }
+  .a2ui-step:not(:last-child)::after { content: ""; @apply ml-4 h-px w-6 shrink-0 bg-border; }
+  .a2ui-step[data-state="done"]:not(:last-child)::after { @apply bg-vinkius; }
+  .a2ui-step-dot {
+    @apply flex size-6 shrink-0 items-center justify-center rounded-full border border-border bg-background text-2xs font-semibold tabular-nums text-muted-foreground;
+    @apply transition-[background-color,border-color,color,box-shadow] duration-base ease-emphasized;
+  }
+  .a2ui-step[data-state="active"] .a2ui-step-dot { @apply border-foreground bg-foreground text-background shadow-sm; }
+  .a2ui-step[data-state="done"] .a2ui-step-dot { @apply border-vinkius bg-vinkius text-vinkius-foreground; }
+  .a2ui-step[data-state="pending"] { @apply opacity-60; }
+  .a2ui-step[data-state="done"] button { @apply cursor-pointer; }
+  .a2ui-stepper-progress { @apply h-0.5 w-full bg-border/50; }
+  .a2ui-stepper-progress > span { @apply block h-full bg-vinkius transition-[width] duration-layout ease-emphasized; }
+
+  /* ApprovalCard: a decision frame; the risk tone tints the edge, not the body. */
+  .a2ui-approval {
+    @apply relative min-w-0 overflow-hidden rounded-xl border border-border/60 bg-card p-4 shadow-raised;
+    @apply transition-[border-color,opacity] duration-base ease-emphasized;
+  }
+  .a2ui-approval::before { content: ""; @apply absolute inset-y-0 left-0 w-0.75 bg-vinkius; }
+  .a2ui-approval[data-hue="warning"]::before { @apply bg-warning; }
+  .a2ui-approval[data-hue="danger"]::before { @apply bg-destructive; }
+  .a2ui-approval[data-decided] { @apply border-border/40; }
+  .a2ui-card .a2ui-approval { @apply shadow-none; }
+
+  /* ── DESIGN LAYER ────────────────────────────────────────────────────────
+     The frames every surface is built from. One rhythm (section gaps wider
+     than item gaps), one icon-tile language, one elevated panel, and tone
+     only where the evidence set it. These rules come after the base rules
+     above and refine them. */
+
+  /* Rows of equal blocks (cards, metrics, panels) lay out as an even grid:
+     every column the same width, and a lone last item keeps its column
+     instead of stretching across the row. A row holding inline or fill
+     items, or a declared weight, keeps the flex flow. */
+  .a2ui-row:not(:has(> .a2ui-row-item > * > :is([data-a2ui-flow="inline"], [data-a2ui-flow="fill"], [data-a2ui-weight]))) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--a2ui-row-min, 15rem)), 1fr));
+  }
+  .a2ui-row:has(> .a2ui-row-item > * > .a2ui-metric) { --a2ui-row-min: 10rem; }
+  /* A data component that drew nothing (a gallery with no photo found) gives
+     its share of the row back instead of leaving an empty column. */
+  :is(.a2ui-row-item, .a2ui-column-item):has(> * > [data-domain]:empty) { display: none; }
+
+  /* A later section opens with more air than the items inside it. */
+  .a2ui-column-item:has(> * > .a2ui-heading):not(:first-child) { @apply mt-3; }
+  .a2ui-heading-1 { @apply text-xl font-semibold leading-7 tracking-[-0.02em] text-balance; }
+  .a2ui-heading-2 { @apply text-[1.0625rem] font-semibold leading-6 tracking-[-0.012em] text-balance; }
+  .a2ui-heading-3 { @apply text-sm font-semibold leading-5 tracking-[-0.005em]; }
+
+  .a2ui-eyebrow { @apply text-2xs font-semibold uppercase leading-4 tracking-[0.08em] text-muted-foreground; }
+
+  /* Icon tile: the one way a component shows an icon. Neutral by default,
+     the brand ink when accented (deep in light, lime in dark), and the
+     tone's own ink otherwise. */
+  .a2ui-icon-tile {
+    @apply relative flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] border border-border/60 bg-muted/60 text-foreground/80;
+    @apply transition-[background-color,border-color,color,transform] duration-base ease-emphasized;
+    box-shadow: inset 0 1px 0 hsl(var(--foreground) / 0.04);
+  }
+  .a2ui-icon-tile-sm { @apply size-7 rounded-lg; }
+  .a2ui-icon-tile-lg { @apply size-11 rounded-xl; }
+  .a2ui-icon-tile[data-hue="accent"] { @apply border-ring/20 bg-ring/[0.08] text-ring; }
+  .dark .a2ui-icon-tile[data-hue="accent"] { @apply border-vinkius/20 bg-vinkius/10 text-vinkius; }
+  .a2ui-icon-tile[data-hue="success"] { @apply border-success/25 bg-success/10 text-success; }
+  .a2ui-icon-tile[data-hue="warning"] { @apply border-warning/25 bg-warning/10 text-warning; }
+  .a2ui-icon-tile[data-hue="danger"] { @apply border-destructive/25 bg-destructive/10 text-destructive; }
+
+  /* Tags: chips for an enumeration. A link chip and the fold chip respond to
+     the pointer; a tone tints the chip only when the evidence set it. */
+  .a2ui-tag {
+    @apply inline-flex h-7 max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-muted/35 px-2.5 text-xs font-medium text-foreground/85;
+    @apply transition-[background-color,border-color,color,transform] duration-fast ease-standard;
+  }
+  .a2ui-tag[data-link="true"] { @apply cursor-pointer; }
+  .a2ui-tag[data-link="true"]:hover,
+  .a2ui-tag-more:hover { @apply border-border bg-muted/80 text-foreground; }
+  .a2ui-tag[data-link="true"]:active,
+  .a2ui-tag-more:active { @apply scale-[0.97]; }
+  .a2ui-tag[data-hue="accent"] { @apply border-ring/25 bg-ring/[0.07] text-foreground; }
+  .dark .a2ui-tag[data-hue="accent"] { @apply border-vinkius/25 bg-vinkius/10; }
+  .a2ui-tag[data-hue="success"] { @apply border-success/30 bg-success/10 text-success; }
+  .a2ui-tag[data-hue="warning"] { @apply border-warning/30 bg-warning/10 text-warning; }
+  .a2ui-tag[data-hue="danger"] { @apply border-destructive/30 bg-destructive/10 text-destructive; }
+  .a2ui-tag-more { @apply cursor-pointer border-dashed bg-transparent text-muted-foreground; }
+
+  /* A count or status beside a title (a Card header, a Comparison option). */
+  .a2ui-count-badge { @apply inline-flex h-5 shrink-0 items-center rounded-full bg-muted px-2 text-2xs font-semibold tabular-nums text-muted-foreground; }
+
+  /* ASK AFFORDANCE: anything that sends the agent a follow-up when clicked
+     (a tile, a chip, a metric, a tree leaf, a task, a graph node) shows the
+     message glyph as the pointer arrives, so asking is discoverable without
+     decorating every item at rest. */
+  [data-ask="true"] { @apply cursor-pointer; }
+  .a2ui-ask-glyph { @apply text-muted-foreground opacity-0 transition-[opacity,transform,color] duration-fast ease-standard; }
+  [data-ask="true"]:hover .a2ui-ask-glyph,
+  [data-ask="true"]:focus-visible .a2ui-ask-glyph { @apply translate-x-0 text-foreground opacity-100; }
+  @media (hover: none) { .a2ui-ask-glyph { @apply opacity-60; } }
+  .a2ui-metric[data-ask="true"]:hover { @apply -translate-y-px border-border shadow-md; }
+  .a2ui-metric[data-ask="true"]:active { @apply translate-y-0; }
+  .a2ui-gantt-row { @apply rounded-md transition-colors duration-fast ease-standard hover:bg-muted/40 focus-visible:bg-muted/50 focus-visible:outline-none; }
+
+  /* Card: a titled card draws its header (icon tile, title, scope line,
+     tag); a tone lights the top edge. Prose inside a card reads one step
+     quieter than the card's title. */
+  .a2ui-card { @apply overflow-hidden; }
+  .a2ui-card[data-hue]:not([data-hue="default"])::before {
+    content: "";
+    @apply pointer-events-none absolute inset-x-0 top-0 h-0.5;
+  }
+  .a2ui-card[data-hue="accent"]::before { background: linear-gradient(90deg, hsl(var(--ring) / 0.7), hsl(var(--ring) / 0.15)); }
+  .dark .a2ui-card[data-hue="accent"]::before { background: linear-gradient(90deg, var(--color-vinkius), color-mix(in oklab, var(--color-vinkius) 15%, transparent)); }
+  .a2ui-card[data-hue="success"]::before { @apply bg-success; }
+  .a2ui-card[data-hue="warning"]::before { @apply bg-warning; }
+  .a2ui-card[data-hue="danger"]::before { @apply bg-destructive; }
+  .a2ui-card-header { @apply flex min-w-0 items-center gap-3; }
+  .a2ui-card-title { @apply text-sm font-semibold leading-5 tracking-[-0.005em] text-foreground; }
+  .a2ui-card-subtitle { @apply text-xs leading-4 text-muted-foreground; }
+  .a2ui-card-body { @apply flex min-w-0 flex-1 flex-col; }
+  /* BENTO: a Grid cell whose component declares weight 2 or 3 spans that many
+     columns (never more than the grid has), so the headline tile is large.
+     One column on a narrow answer means every cell is full width. */
+  /* The large tile also spans two rows, so the small tiles stack beside it. */
+  .a2ui-grid-item:has(> * > [data-a2ui-weight="2"]) { grid-column: span min(2, var(--a2ui-grid-columns, 3)); grid-row: span 2; }
+  .a2ui-grid-item:has(> * > [data-a2ui-weight="3"]),
+  .a2ui-grid-item:has(> * > [data-a2ui-weight="4"]) { grid-column: span min(3, var(--a2ui-grid-columns, 3)); grid-row: span 2; }
+  @container (max-width: 26rem) { .a2ui-grid-item { grid-row: auto !important; } }
+  .a2ui-grid { grid-auto-flow: row dense; }
+
+  /* Comparison: options as columns, criteria as rows. The recommended option
+     is one lit band from its ribbon to its last cell; the criterion column
+     stays pinned while the options scroll on a phone. */
+  .a2ui-compare { @apply min-w-0 overflow-x-auto rounded-xl border border-border/60 bg-card shadow-raised; }
+  .a2ui-compare-table { @apply w-full min-w-[32rem] border-separate border-spacing-0 text-left; }
+  .a2ui-compare-corner { @apply sticky left-0 z-10 w-[34%] bg-card; }
+  .a2ui-compare-head { @apply relative px-3 pt-6 pb-3.5 text-center align-top font-normal; }
+  .a2ui-compare-head-link { @apply block w-full rounded-lg px-1 py-1 text-center transition-colors duration-fast ease-standard hover:bg-muted/50; }
+  .a2ui-compare-ribbon {
+    @apply absolute top-0 left-1/2 -translate-x-1/2 rounded-b-md px-2 py-0.5 text-[0.625rem] font-semibold uppercase tracking-[0.08em];
+    @apply bg-ring text-background;
+  }
+  .dark .a2ui-compare-ribbon { @apply bg-vinkius text-vinkius-foreground; }
+  .a2ui-compare [data-recommended="true"] { @apply bg-ring/[0.05]; }
+  .dark .a2ui-compare [data-recommended="true"] { @apply bg-vinkius/[0.06]; }
+  .a2ui-compare-head[data-recommended="true"] { box-shadow: inset 0 2px 0 hsl(var(--ring)); }
+  .dark .a2ui-compare-head[data-recommended="true"] { box-shadow: inset 0 2px 0 var(--color-vinkius); }
+  .a2ui-compare-label { @apply sticky left-0 z-10 border-t border-border/50 bg-card px-4 py-2.5 text-sm font-medium text-foreground/85; }
+  .a2ui-compare-cell { @apply border-t border-border/50 px-3 py-2.5 text-center align-middle tabular-nums; }
+  .a2ui-compare-row:hover > * { @apply bg-muted/30; }
+  .a2ui-compare-group > th { @apply border-t border-border/50 bg-muted/30 px-4 pt-3 pb-1.5 text-2xs font-semibold uppercase tracking-[0.08em] text-muted-foreground; }
+
+  /* ActivityFeed: one rail through every entry's mark, newest at the top. */
+  .a2ui-feed { @apply m-0 flex min-w-0 list-none flex-col rounded-xl border border-border/60 bg-card p-4 pb-0 shadow-raised; }
+  .a2ui-feed-item { @apply relative min-w-0; }
+  .a2ui-feed-item:not(:last-child)::before { content: ""; @apply absolute top-8 bottom-0 left-3.5 w-px bg-border/70; }
+  .a2ui-feed-row { @apply -mx-2 flex w-[calc(100%+1rem)] min-w-0 items-start gap-3 rounded-lg px-2 pt-0.5; }
+  .a2ui-feed-row[data-link="true"] { @apply transition-colors duration-fast ease-standard hover:bg-muted/40; }
+  .a2ui-feed-mark { @apply relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full bg-card; }
+  .a2ui-feed-initials { @apply flex size-7 items-center justify-center rounded-full bg-muted text-2xs font-semibold text-muted-foreground ring-1 ring-border/60; }
+  .a2ui-card .a2ui-feed { @apply border-0 p-0 shadow-none; }
+
+  /* Waterfall: spans on one axis; the longest span carries the brand, errors the danger tone. */
+  .a2ui-waterfall { --a2ui-wf-label: 13rem; }
+  @container (max-width: 34rem) { .a2ui-waterfall { --a2ui-wf-label: 8.5rem; } }
+  .a2ui-wf-row { @apply flex h-7 items-center rounded-md; }
+  button.a2ui-wf-row { @apply transition-colors duration-fast ease-standard hover:bg-muted/40; }
+  .a2ui-wf-bar { @apply absolute top-1/2 h-3 -translate-y-1/2 rounded-[4px] bg-info/70 ring-1 ring-info/40 ring-inset; transform-origin: left center; }
+  .a2ui-wf-bar-critical { @apply bg-ring/75 ring-ring/50; }
+  .dark .a2ui-wf-bar-critical { @apply bg-vinkius/80 ring-vinkius/50; }
+  .a2ui-wf-bar-error { @apply bg-destructive/75 ring-destructive/50; }
+  .a2ui-wf-time { @apply pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-2xs tabular-nums text-muted-foreground; }
+  @media (prefers-reduced-motion: no-preference) {
+    .a2ui-wf-bar { animation: a2ui-grow-x 600ms var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1)) both; }
+  }
+
+  /* HttpExchange: the method and status as tinted pills, monospaced detail. */
+  .a2ui-http-method { @apply inline-flex h-6 items-center rounded-md px-2 font-mono text-2xs font-bold tracking-wide; }
+  .a2ui-http-method[data-method="GET"] { @apply bg-info/12 text-info; }
+  .a2ui-http-method:is([data-method="POST"], [data-method="PUT"], [data-method="PATCH"]) { @apply bg-success/12 text-success; }
+  .a2ui-http-method[data-method="DELETE"] { @apply bg-destructive/12 text-destructive; }
+  .a2ui-http-method:is([data-method="HEAD"], [data-method="OPTIONS"]) { @apply bg-muted text-muted-foreground; }
+  .a2ui-http-status { @apply inline-flex h-6 items-center rounded-full px-2 font-mono text-2xs font-bold tabular-nums; }
+  .a2ui-http-status[data-hue="success"] { @apply bg-success/12 text-success; }
+  .a2ui-http-status[data-hue="warning"] { @apply bg-warning/12 text-warning; }
+  .a2ui-http-status[data-hue="danger"] { @apply bg-destructive/12 text-destructive; }
+  .a2ui-http-status[data-hue="default"] { @apply bg-muted text-muted-foreground; }
+
+  /* One frame for every data panel. Timeline, steps, progress, references and
+     the calendar used to sit bare on the page while tables and charts had a
+     panel; on their own they now share that elevated panel, and inside a
+     card they stay bare because the card is already the frame. */
+  .a2ui-surface :is([data-domain="timeline"], [data-domain="steps"], [data-domain="progress"], [data-domain="references"], [data-domain="calendar"]):not(.a2ui-card *) {
+    @apply rounded-xl border border-border/60 bg-card p-4 shadow-raised;
+  }
+  .a2ui-surface [data-domain="calendar"]:not(.a2ui-card *) { @apply p-3; }
+  /* Code and the map paint to their edges: the same frame, clipped, no padding. */
+  .a2ui-surface :is([data-domain="code"], [data-domain="map"]):not(.a2ui-card *) {
+    @apply overflow-hidden rounded-xl border border-border/60 bg-card shadow-raised;
+  }
+
+  /* A data panel inside a card is named by the card: its untitled toolbar
+     drops the band and sits as a slim row of actions above the content. */
+  .a2ui-card [data-slot="domain-toolbar"]:not([data-titled]) { @apply -mt-1! mb-1! min-h-0! border-0! px-0! py-0!; }
+  .a2ui-card .rich-prose { @apply text-foreground/80; }
+  .a2ui-card .rich-prose strong { @apply text-foreground; }
+
+  /* Metric: label and value at opposite ends of an equal-height tile, so a
+     strip of metrics aligns its numbers on one line; a hairline of light
+     wakes along the top edge on hover. */
+  .a2ui-metric { @apply h-full overflow-hidden px-4 pt-3.5 pb-4; }
+  .a2ui-metric::after {
+    content: "";
+    @apply pointer-events-none absolute inset-x-4 top-0 h-px opacity-0 transition-opacity duration-base ease-emphasized;
+    background: linear-gradient(90deg, transparent, hsl(var(--ring) / 0.5), transparent);
+  }
+  .dark .a2ui-metric::after { background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-vinkius) 60%, transparent), transparent); }
+  .a2ui-metric:hover::after { @apply opacity-100; }
+  .a2ui-metric-label { @apply line-clamp-2 min-h-8 min-w-0 flex-1 text-xs font-medium leading-4 text-muted-foreground; }
+  .a2ui-metric-value { @apply text-[1.75rem] font-semibold leading-8 tracking-[-0.025em] tabular-nums text-foreground; }
+  .a2ui-metric-hint { @apply mt-1.5 line-clamp-2 text-2xs leading-4 text-muted-foreground; }
+
+  /* Callout: a panel washed from the tone's corner, the tone's icon tile, the
+     title in full contrast and the body in the reading color. */
+  .a2ui-callout {
+    @apply relative flex min-w-0 items-start gap-3 overflow-hidden rounded-xl border px-4 py-3.5 text-sm leading-6;
+    --a2ui-callout-tone: var(--info);
+    border-color: hsl(var(--a2ui-callout-tone) / 0.28);
+    background: linear-gradient(135deg, hsl(var(--a2ui-callout-tone) / 0.12), hsl(var(--a2ui-callout-tone) / 0.03) 65%);
+  }
+  .a2ui-callout[data-hue="success"] { --a2ui-callout-tone: var(--success); }
+  .a2ui-callout[data-hue="warning"] { --a2ui-callout-tone: var(--warning); }
+  .a2ui-callout[data-hue="danger"] { --a2ui-callout-tone: var(--destructive); }
+  .a2ui-callout-icon {
+    @apply flex size-8 shrink-0 items-center justify-center rounded-lg;
+    color: hsl(var(--a2ui-callout-tone));
+    background: hsl(var(--a2ui-callout-tone) / 0.14);
+    box-shadow: inset 0 0 0 1px hsl(var(--a2ui-callout-tone) / 0.2);
+  }
+  .a2ui-callout-body { @apply flex min-w-0 flex-1 flex-col gap-0.5 pt-1 text-foreground/80; }
+  .a2ui-callout-body .rich-prose { @apply max-w-none text-inherit; }
+  .a2ui-callout-title { @apply font-semibold leading-6 text-foreground; }
+
+  /* KeyValue: values that are sentences stack under a small-caps key; short
+     values keep the spec-sheet line. */
+
+  /* A chart that is a filter control or asks a follow-up reads as clickable. */
+  [data-chart-interactive="true"] canvas { cursor: pointer; }
+  .a2ui-metric-bar { transform-origin: left center; }
+  .a2ui-gantt-bar { transform-origin: left center; }
+  @media (prefers-reduced-motion: no-preference) {
+    .a2ui-spark-path { animation: a2ui-draw 900ms var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1)) both; }
+    .a2ui-metric-bar,
+    .a2ui-gantt-bar { animation: a2ui-grow-x 700ms var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1)) both; }
+  }
+}
+
+/* A left-to-right reveal: exact for any stroke, scaled or not. */
+@keyframes a2ui-draw {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+
+@keyframes a2ui-grow-x {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* ── A2UI INTERACTIVE ATOMS ──────────────────────────────────────────────
+   Media, Rating, Price, Quantity, Timer and TimeSeries: small parts the agent
+   composes into any card, row or list. Every color is a theme token. */
+@layer components {
+  .a2ui-stars { @apply inline-flex items-center gap-px; }
+  .a2ui-star-fill { color: hsl(var(--warning)); }
+  .a2ui-rating { @apply inline-flex min-w-0 items-center gap-1 text-xs; }
+
+  .a2ui-price { @apply flex shrink-0 flex-col leading-none; }
+  .a2ui-price-main { @apply text-[0.9375rem] font-semibold tracking-tight tabular-nums text-foreground; }
+  .a2ui-price-level { @apply text-sm font-semibold tracking-[0.08em]; }
+  .a2ui-price-per { @apply mt-1 text-2xs font-medium text-muted-foreground; }
+
+  .a2ui-stepper-field { @apply flex min-w-0 flex-col gap-1.5; }
+  .a2ui-qty { @apply inline-flex h-8 w-fit items-center rounded-lg border border-border/70 bg-background/60 p-0.5; }
+  .a2ui-qty-btn {
+    @apply flex size-7 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,transform] duration-fast ease-standard;
+    @apply hover:bg-muted hover:text-foreground active:scale-90 disabled:pointer-events-none disabled:opacity-35;
+  }
+  .a2ui-qty-value { @apply min-w-8 text-center text-sm font-semibold tabular-nums text-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 duration-fast; }
+
+  /* Media: a swipeable frame; photos fade in sharp over a shimmer. */
+  .a2ui-media-host { @apply min-w-0; }
+  .a2ui-media { @apply relative isolate w-full overflow-hidden rounded-xl bg-muted/50; }
+  .a2ui-card .a2ui-media { @apply rounded-lg; }
+  .a2ui-media-track { @apply flex size-full snap-x snap-mandatory overflow-x-auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .a2ui-media-track::-webkit-scrollbar { display: none; }
+  .a2ui-media-frame { @apply relative size-full shrink-0 snap-center cursor-zoom-in overflow-hidden; }
+  .a2ui-media-frame > img {
+    @apply size-full object-cover opacity-0 transition-[opacity,transform,filter] duration-layout ease-emphasized;
+    filter: blur(6px);
+    transform: scale(1.03);
+  }
+  .a2ui-media-frame[data-loaded="true"] > img { @apply opacity-100; filter: none; transform: none; }
+  .a2ui-media-frame[data-loaded="false"] { background: linear-gradient(100deg, hsl(var(--muted)) 30%, hsl(var(--muted-foreground) / 0.08) 50%, hsl(var(--muted)) 70%); background-size: 200% 100%; }
+  @media (prefers-reduced-motion: no-preference) {
+    .a2ui-media-frame[data-loaded="false"] { animation: a2ui-shimmer 1.4s linear infinite; }
+    .a2ui-media-frame[data-loaded="true"]:hover > img { transform: scale(1.025); }
+  }
+  .a2ui-media-shade { @apply pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-16; background: linear-gradient(180deg, transparent, hsl(0 0% 0% / 0.32)); }
+  .a2ui-media-arrow {
+    @apply absolute top-1/2 z-[3] flex size-8 -translate-y-1/2 items-center justify-center rounded-full bg-background/90 text-foreground shadow-float backdrop-blur-sm;
+    @apply opacity-0 transition-[opacity,transform] duration-fast ease-standard hover:scale-105 group-hover/media:opacity-100 focus-visible:opacity-100 pointer-coarse:hidden;
+  }
+  .a2ui-media-dots { @apply pointer-events-none absolute inset-x-0 bottom-2.5 z-[3] flex justify-center gap-1; }
+  .a2ui-media-dots > span { @apply size-1.5 rounded-full bg-white/55 transition-[width,background-color] duration-base ease-emphasized; }
+  .a2ui-media-dots > span[data-active="true"] { @apply w-4 bg-white; }
+
+  /* Timer: a ring that fills as the time runs. */
+  .a2ui-timer { @apply inline-flex h-8 w-fit items-center gap-2 rounded-full border border-border/70 bg-background/60 pr-1 pl-1 text-sm font-semibold text-foreground; }
+  .a2ui-timer[data-state="running"] { @apply border-ring/50; }
+  .a2ui-timer[data-state="done"] { @apply border-success/50 bg-success/10 text-success; }
+  .a2ui-timer-ring {
+    @apply relative flex size-6 items-center justify-center rounded-full text-muted-foreground;
+    background: conic-gradient(hsl(var(--ring)) var(--a2ui-timer, 0deg), hsl(var(--muted)) 0);
+  }
+  .a2ui-timer-ring > svg { @apply relative z-[1] rounded-full bg-background p-0.5; box-sizing: content-box; }
+  .a2ui-timer-btn { @apply flex size-6 items-center justify-center rounded-full text-muted-foreground transition-colors duration-fast hover:bg-muted hover:text-foreground; }
+  @media (prefers-reduced-motion: no-preference) {
+    .a2ui-timer[data-state="done"] { animation: a2ui-bob 1.2s ease-in-out 3; }
+  }
+
+  /* TimeSeries: rising reads in the success ink, falling in the danger ink. */
+  .a2ui-series { @apply relative flex min-w-0 flex-col; --a2ui-trend: var(--muted-foreground); }
+  .a2ui-series[data-trend="up"] { --a2ui-trend: var(--success); }
+  .a2ui-series[data-trend="down"] { --a2ui-trend: var(--destructive); }
+  .a2ui-series-value { @apply text-3xl font-semibold leading-9 tracking-[-0.03em] tabular-nums text-foreground; }
+  .a2ui-series-change {
+    @apply mb-1 inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-xs font-semibold;
+    color: hsl(var(--a2ui-trend));
+    background: hsl(var(--a2ui-trend) / 0.12);
+  }
+  .a2ui-series-chart { @apply relative mt-3 h-40 w-full cursor-crosshair touch-pan-y rounded-lg sm:h-48; color: hsl(var(--a2ui-trend)); }
+  .a2ui-series-chart > svg { @apply size-full overflow-visible; }
+  .a2ui-series-base { stroke: hsl(var(--muted-foreground) / 0.45); stroke-width: 1; stroke-dasharray: 3 4; }
+  .a2ui-series-cursor { @apply pointer-events-none absolute inset-y-0 w-px -translate-x-1/2 bg-foreground/25; }
+  .a2ui-series-dot {
+    @apply pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card;
+    background: hsl(var(--a2ui-trend));
+    box-shadow: 0 0 0 4px hsl(var(--a2ui-trend) / 0.2);
+  }
+}
+
+@keyframes a2ui-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes a2ui-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+
+/* ── A2UI LIVE DASHBOARDS ────────────────────────────────────────────────
+   The model composes a dashboard from generic parts; these rules make the
+   parts read as one product when they meet: a toolbar of compact controls,
+   photo cards with a fixed frame and actions on one baseline, a metric
+   strip, a chart that settles in when a control switches its kind, and an
+   empty state when the filters leave nothing. Theme tokens only. */
+@layer components {
+  /* Toolbar: a Row of controls (no action button, no long text, no panel)
+     reads as one compact bar above what it filters. */
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) {
+    @apply flex items-end gap-x-3 gap-y-2.5 rounded-xl border border-border/60 bg-card px-3.5 py-3 shadow-raised;
+  }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) > .a2ui-row-item { @apply flex-[1_1_11rem]; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) > .a2ui-row-item:has(.a2ui-input-wrap[data-variant="shortText"]) { @apply flex-[2_1_16rem]; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) > .a2ui-row-item:has(.a2ui-segmented-field) { @apply flex-[0_0_auto]; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) :is(.a2ui-field, .a2ui-segmented-field) { @apply gap-1.5; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) .a2ui-segmented-field { @apply flex-col items-start gap-x-0; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) .a2ui-field-label { @apply text-2xs font-semibold uppercase tracking-[0.06em]; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) :is(.a2ui-input, .a2ui-select-trigger) { @apply h-8! max-w-none! rounded-lg! border-border/70! bg-background! text-[0.8125rem]! shadow-none!; }
+  .a2ui-row:has(> .a2ui-row-item [data-a2ui-control]):not(:has(> .a2ui-row-item :is([data-a2ui-action], textarea, .a2ui-card, .a2ui-metric, [data-domain]))) .a2ui-segmented { @apply h-8 items-center; }
+  .a2ui-input-wrap { @apply relative min-w-0; }
+
+  /* A template item that rendered nothing (a Media with no photo found) leaves no gap. */
+  .a2ui-column-item:empty, .a2ui-column-item:has(> :empty:only-child) { display: none; }
+
+  /* Cards in a Grid: equal height, the content stacked to the top and the
+     actions on one bottom line across the row. */
+  .a2ui-grid-item .a2ui-card-body > * { @apply flex min-w-0 flex-1 flex-col; }
+  .a2ui-grid-item .a2ui-card > .a2ui-card-body > * > .a2ui-column { @apply flex-1 gap-2; }
+  /* The card's own action line only: a button inside a tab or a nested section stays where it is. */
+  .a2ui-grid-item .a2ui-card > .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:last-child:has(> * > [data-a2ui-action], > * > .a2ui-row > .a2ui-row-item > * > [data-a2ui-action]) { @apply mt-auto pt-2; }
+  .a2ui-grid-item .a2ui-card .a2ui-row { @apply gap-x-2.5 gap-y-1.5; }
+  .a2ui-grid-item .a2ui-card .a2ui-heading-3 { @apply text-[0.9375rem] leading-5; }
+
+  .a2ui-card:has(:focus-visible) { @apply border-ring/60 ring-2 ring-ring/25; }
+
+  /* Metric strip: tiles that share one baseline and breathe less in a dashboard. */
+  .a2ui-row:has(> .a2ui-row-item > * > .a2ui-metric) { @apply gap-2.5; }
+
+  /* A chart redrawn in a new kind (bar to line to pie) settles into place. */
+  @media (prefers-reduced-motion: no-preference) {
+    .a2ui-surface [data-domain="chart"][data-kind] { animation: a2ui-settle 420ms var(--ease-emphasized, cubic-bezier(0.2, 0, 0, 1)) both; }
+  }
+
+  /* Empty state: a filtered template or panel with nothing left. */
+  .a2ui-empty { @apply flex min-h-36 flex-col items-center justify-center gap-2 border-dashed px-6 py-8 text-center; }
+  .a2ui-empty-icon { @apply flex size-9 items-center justify-center rounded-full bg-muted/70 text-muted-foreground; }
+}
+
+@keyframes a2ui-settle { from { opacity: 0; transform: translateY(4px) scale(0.985); } to { opacity: 1; transform: none; } }
+
+/* ── A2UI DASHBOARD DESIGN ────────────────────────────────────────────────
+   Every answer is a dashboard. These rules give the generic parts one
+   product voice: a photo header with the subject's name over it, compact
+   KPI tiles with an accent icon, panels with a clear title band, list rows
+   on hairlines instead of loose text, and the rhythm of a real dashboard
+   (tight gaps between tiles, air between sections). Theme tokens only. */
+@layer components {
+  /* Rhythm: sections breathe, tiles inside a section sit close. */
+  .a2ui-surface > * > .a2ui-column { @apply gap-5; }
+  .a2ui-grid { @apply gap-4; }
+
+  /* Header: a titled Media is the dashboard's banner. */
+  .a2ui-media-banner { @apply aspect-[21/8] max-h-[19rem] min-h-44; }
+  .a2ui-media.a2ui-media-titled { @apply rounded-2xl shadow-raised; }
+  .a2ui-media-titled::after {
+    content: "";
+    @apply pointer-events-none absolute inset-0 z-[2];
+    background: linear-gradient(180deg, hsl(0 0% 0% / 0) 35%, hsl(0 0% 0% / 0.62) 100%);
+  }
+  .a2ui-media-caption { @apply pointer-events-none absolute inset-x-0 bottom-0 z-[3] flex flex-col gap-1 px-6 pb-5; }
+  .a2ui-media-title { @apply text-2xl font-semibold leading-8 tracking-[-0.02em] text-white; text-shadow: 0 1px 12px hsl(0 0% 0% / 0.35); }
+  @container (min-width: 48rem) { .a2ui-media-title { @apply text-[1.75rem] leading-9; } }
+  .a2ui-media-subtitle { @apply text-sm leading-5 text-white/85; }
+  .a2ui-media-titled .a2ui-media-shade { display: none; }
+  .a2ui-media-titled .a2ui-media-dots { @apply bottom-auto top-3; }
+
+  /* KPI tiles: compact, an accent icon, the figure first. */
+  .a2ui-metric { @apply rounded-2xl border-border/50 bg-gradient-to-b from-card to-muted/30 px-4 py-3.5; }
+  .a2ui-metric-label { @apply min-h-0 text-2xs font-semibold uppercase tracking-[0.06em]; }
+  .a2ui-metric-value { @apply text-[1.625rem] leading-8; }
+  .a2ui-metric .a2ui-icon-tile { @apply -mt-0.5; }
+
+  /* Panels: a title band, a hairline, then the content. */
+  .a2ui-card { @apply rounded-2xl border-border/50 p-0 shadow-raised; }
+  /* --a2ui-card-inset is the body's side padding: the one value a photo
+     bleeds by, so the bleed always meets the frame exactly. */
+  .a2ui-card > .a2ui-card-header { @apply border-b border-border/40 px-5 py-3.5; }
+  .a2ui-card > .a2ui-card-body { --a2ui-card-inset: 1.25rem; @apply py-4; padding-inline: var(--a2ui-card-inset); }
+  .a2ui-card:not(:has(> .a2ui-card-header)) > .a2ui-card-body { --a2ui-card-inset: 1rem; padding-block: var(--a2ui-card-inset); }
+  .a2ui-card-title { @apply text-[0.9375rem] leading-5; }
+  .a2ui-card .a2ui-card { @apply rounded-xl p-0; }
+  .a2ui-card .a2ui-card > .a2ui-card-header { @apply px-3.5 py-2.5; }
+  .a2ui-card .a2ui-card > .a2ui-card-body { --a2ui-card-inset: 0.875rem; @apply py-3; }
+
+  /* PHOTO-FIRST CARD: a product or place card whose OWN first item is a
+     Media. The photo bleeds to the card's edges in a fixed frame (under the
+     title band when the card is titled) and the card lifts under the
+     pointer. Only the card's direct first item counts: a photo inside a tab,
+     a section or a nested card is that part's content and keeps the card's
+     padding and its own rounded frame. */
+  .a2ui-card:not([data-titled]):has(> .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host) > .a2ui-card-body { --a2ui-card-inset: 0.875rem; padding: var(--a2ui-card-inset); }
+  .a2ui-card[data-titled] > .a2ui-card-body:has(> * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host) { @apply pt-0; }
+  .a2ui-card[data-titled]:has(> .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host) > .a2ui-card-header { @apply border-b-0; }
+  .a2ui-card > .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child:has(> * > .a2ui-media-host) { @apply mb-1; margin-inline: calc(var(--a2ui-card-inset) * -1); }
+  .a2ui-card:not([data-titled]) > .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child:has(> * > .a2ui-media-host) { margin-top: calc(var(--a2ui-card-inset) * -1); }
+  .a2ui-card > .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host .a2ui-media { @apply rounded-none shadow-none; }
+  .a2ui-card:has(> .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host) { @apply transition-[border-color,box-shadow,transform] duration-base ease-emphasized; }
+  .a2ui-card:has(> .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host):hover { @apply -translate-y-0.5 border-border shadow-float; }
+  @media (prefers-reduced-motion: no-preference) {
+    .a2ui-card:has(> .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host):hover > .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child .a2ui-media-frame[data-loaded="true"] > img { transform: scale(1.04); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .a2ui-card:has(> .a2ui-card-body > * > .a2ui-column > .a2ui-column-item:first-child > * > .a2ui-media-host):hover { @apply translate-y-0; }
+  }
+  /* A banner inside a panel is part of the panel: the panel's radius, no second shadow. */
+  .a2ui-card .a2ui-media.a2ui-media-titled { @apply rounded-xl shadow-none; }
+
+  /* List rows in a panel: one item per hairline, never loose lines of text. */
+  .a2ui-card-body > * > .a2ui-list:not(.a2ui-list-horizontal) { @apply -my-1 gap-0; }
+  .a2ui-card-body > * > .a2ui-list:not(.a2ui-list-horizontal) > .a2ui-list-item { @apply border-b border-border/40 py-2.5 last:border-b-0; }
+  .a2ui-card-body > * > .a2ui-list:not(.a2ui-list-horizontal) > .a2ui-list-item .rich-prose { @apply text-sm leading-6; }
+  .a2ui-card-body > * > .a2ui-list:not(.a2ui-list-horizontal) > .a2ui-list-item .rich-prose > p { @apply m-0; }
+  .a2ui-card-body > * > .a2ui-list:not(.a2ui-list-horizontal) > .a2ui-list-item .rich-prose strong:first-child {
+    @apply mr-1.5 inline-flex min-w-[3.25rem] justify-center rounded-md bg-muted/70 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-foreground;
+  }
+  .a2ui-card-body > * > .a2ui-list:not(.a2ui-list-horizontal) > .a2ui-list-item .rich-prose ul { @apply m-0 list-none p-0; }
+
+  /* A two-panel row of a hero card beside its photo: the same height. */
+  .a2ui-grid-item > * > .a2ui-media-host { @apply flex h-full; }
+  .a2ui-grid-item > * > .a2ui-media-host > .a2ui-media { @apply h-full min-h-56 rounded-2xl; }
+}
+
+/* ── A2UI LAYOUT RULES ────────────────────────────────────────────────────
+   Diagramming, whatever the model composed:
+   - a grid of SECTIONS (panels) keeps each panel its own height, never a
+     short panel stretched into an empty box beside a long one;
+   - a grid sizes to what it holds: a lone section is a stack, no cell is
+     left without a neighbour, and a dense view (a Table, a board, a chart
+     past its point budget) takes the full row, never a third of the answer;
+   - a grid of ITEMS past six becomes one scrollable strip of compact cards;
+   - cards inside a panel's list are rows, not boxes inside a box. */
+@layer components {
+  .a2ui-grid[data-layout="sections"] { align-items: start; }
+  .a2ui-grid[data-layout="sections"] > .a2ui-grid-item > *, .a2ui-grid[data-layout="sections"] > .a2ui-grid-item > * > * { flex: 0 0 auto; }
+
+  .a2ui-grid > .a2ui-grid-item[data-full-row="true"], .a2ui-grid > .a2ui-grid-item:has([data-domain="table"]) { grid-column: 1 / -1; }
+  .a2ui-grid > .a2ui-grid-item:has([data-domain="chart"]):has(+ .a2ui-grid-item [data-domain="table"]) { grid-column: 1 / -1; }
+  .a2ui-grid > .a2ui-grid-item:has([data-domain="chart"]) [data-slot="canvas-chart"] { @apply h-[22rem]; }
+
+  .a2ui-grid[data-overflow="strip"] {
+    @apply -mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pb-2;
+    scrollbar-width: thin;
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
+  }
+  .a2ui-grid[data-overflow="strip"] > .a2ui-grid-item { @apply w-[min(16rem,72%)] shrink-0 snap-start; }
+  .a2ui-grid[data-overflow="strip"] .a2ui-media-atom { @apply aspect-[4/3]; }
+  .a2ui-grid[data-overflow="strip"] .a2ui-card > .a2ui-card-header { @apply px-4 py-3; }
+  .a2ui-grid[data-overflow="strip"] .a2ui-card > .a2ui-card-body { --a2ui-card-inset: 1rem; @apply pb-3.5; }
+
+  /* Item cards in a grid: one carousel photo is enough; its arrows and dots stay out of the way. */
+  .a2ui-grid[data-layout="items"] .a2ui-media-dots { @apply bottom-2; }
+
+  /* A panel listing cards: each card is a row with a hairline, its action quiet on the right. */
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card { @apply rounded-none border-0 bg-transparent shadow-none; }
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card > .a2ui-card-header { @apply border-0 px-0 pt-0 pb-1; }
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card > .a2ui-card-body { --a2ui-card-inset: 0px; @apply p-0; }
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card .a2ui-column { @apply gap-1.5; }
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card .a2ui-column-item:last-child:has([data-a2ui-action]) { @apply -mt-0.5; }
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card [data-a2ui-action] button { @apply h-7 border-transparent bg-transparent px-0 text-xs text-ring shadow-none hover:bg-transparent hover:underline; }
+  .a2ui-card-body > * > .a2ui-list > .a2ui-list-item > * > .a2ui-card .rich-prose { @apply text-[0.8125rem] leading-6 text-muted-foreground; }
+}
+
+/* Brand as a FOREGROUND: text, icons, borders, rings and lines drawn on a
+   surface. A light lime brand (the Vinkius palette) vanishes on the light
+   canvas, so in light mode the ink is the brand mixed into the foreground;
+   any other palette's brand is already dark, so the mix keeps it readable.
+   In dark mode the brand itself reads. Fills keep `vinkius`; only marks
+   drawn on the canvas use `vinkius-ink`. */
+:root {
+  --vinkius-ink: color-mix(in oklab, var(--vinkius-brand) 32%, hsl(var(--foreground)));
+}
+
+:root.dark {
+  --vinkius-ink: var(--vinkius-brand);
+}

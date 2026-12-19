@@ -1,0 +1,10 @@
+[
+  {
+    "definitionName": "lockStepVersion",
+    "policyName": "shell",
+    "version": "0.1.0",
+    "nextBump": "minor",
+    "mainProject": "@vinkius/shell",
+    "includeEmailInChangeFile": true
+  }
+]

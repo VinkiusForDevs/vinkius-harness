@@ -1,0 +1,10 @@
+{
+  "name": "vinkius-developers",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Vinkius Harness — the Vinkius desktop app (Tauri + Rush monorepo).",
+  "license": "Apache-2.0",
+  "devDependencies": {
+    "@microsoft/rush": "5.181.0"
+  }
+}

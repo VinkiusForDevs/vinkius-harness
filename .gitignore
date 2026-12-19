@@ -1,0 +1,10 @@
+node_modules/
+dist/
+common/temp/
+**/.rush/
+*.log
+.DS_Store
+.vite/
+*.local
+**/src-tauri/target/
+.zcode/

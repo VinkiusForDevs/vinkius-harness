@@ -1,0 +1,275 @@
+/**
+ * Deterministic demo seed for the boards (mock-first, no backend).
+ * Same shape the API answers (camelCase JSON, epoch ms; `identifier` = `${key}-${number}`).
+ * When the live transport lands, this module is replaced by `boards-api.ts`.
+ */
+
+import type { BoardCounts, BoardRecord, BoardTaskCard } from '../features/boards/contracts'
+
+/**
+ * The seed's clock floor: every timestamp is offset from wall time at load, so
+ * the UI answers realistic relative times ("just now", "30m ago", elapsed run
+ * minutes) while the deltas between rows stay fixed and deterministic within
+ * the session. The 90-minute span keeps the newest activity at "now" and the
+ * board creation at "an hour ago".
+ */
+const T0 = Date.now() - 5_400_000
+
+export const SEED_BOARDS: BoardRecord[] = [
+  {
+    id: 'board-harness',
+    spaceId: 'space-shell',
+    key: 'HAR',
+    name: 'Harness',
+    description: 'The Vinkius Harness delivery board.',
+    sortOrder: 0,
+    archivedAtMs: null,
+    pinned: true,
+    counts: { draft: 0, scheduled: 0, todo: 0, inProgress: 0, waitingForYou: 0, done: 0, cancelled: 0 },
+    lastActivityAtMs: T0 + 5_400_000,
+    createdAtMs: T0,
+    updatedAtMs: T0 + 5_400_000,
+  },
+  {
+    id: 'board-lab',
+    spaceId: 'space-lab',
+    key: 'LAB',
+    name: 'Lab',
+    description: 'R&D and experiments.',
+    sortOrder: 1,
+    archivedAtMs: null,
+    pinned: false,
+    counts: { draft: 0, scheduled: 0, todo: 0, inProgress: 0, waitingForYou: 0, done: 0, cancelled: 0 },
+    lastActivityAtMs: T0 + 3_600_000,
+    createdAtMs: T0 + 600_000,
+    updatedAtMs: T0 + 3_600_000,
+  },
+  {
+    id: 'board-archive',
+    spaceId: 'space-archive',
+    key: 'ARC',
+    name: 'Archive',
+    description: 'History and finished work.',
+    sortOrder: 2,
+    archivedAtMs: null,
+    pinned: false,
+    counts: { draft: 0, scheduled: 0, todo: 0, inProgress: 0, waitingForYou: 0, done: 0, cancelled: 0 },
+    lastActivityAtMs: T0 + 1_800_000,
+    createdAtMs: T0 + 1_200_000,
+    updatedAtMs: T0 + 1_800_000,
+  },
+]
+
+/** Live shape of an in-flight run (few fields the shell drives). */
+function live(seedMs: number, phase: 'planning' | 'running'): BoardTaskCard['live'] {
+  return { phase, runId: `run-${seedMs.toString(36)}`, startedAtMs: seedMs, runningSessions: 1, waitingSessions: 0 }
+}
+
+export const SEED_TASKS: BoardTaskCard[] = [
+  {
+    id: 'task-har-1',
+    boardId: 'board-harness',
+    number: 1,
+    identifier: 'HAR-1',
+    title: 'Wire the session store',
+    status: 'todo',
+    statusReason: null,
+    pendingRequestTitle: null,
+    priority: 'high',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: null,
+    resultPreview: null,
+    ownerDecision: null,
+    live: null,
+    locked: false,
+    workLocked: false,
+    workLockReason: null,
+    briefReady: true,
+    statusChangedAtMs: T0 + 1_800_000,
+    createdAtMs: T0,
+    updatedAtMs: T0 + 1_800_000,
+    version: 2,
+  },
+  {
+    id: 'task-har-2',
+    boardId: 'board-harness',
+    number: 2,
+    identifier: 'HAR-2',
+    title: 'Kanban migration',
+    status: 'in_progress',
+    statusReason: null,
+    pendingRequestTitle: null,
+    priority: 'critical',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: { done: 3, total: 8 },
+    resultPreview: null,
+    ownerDecision: null,
+    live: live(T0 + 3_600_000, 'running'),
+    locked: true,
+    workLocked: true,
+    workLockReason: 'running',
+    briefReady: true,
+    statusChangedAtMs: T0 + 3_600_000,
+    createdAtMs: T0 + 300_000,
+    updatedAtMs: T0 + 4_200_000,
+    version: 6,
+  },
+  {
+    id: 'task-har-3',
+    boardId: 'board-harness',
+    number: 3,
+    identifier: 'HAR-3',
+    title: 'File monitor for workspaces',
+    status: 'waiting_for_you',
+    statusReason: 'input_requested',
+    pendingRequestTitle: 'Choose a folder',
+    priority: 'normal',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: { done: 1, total: 2 },
+    resultPreview: null,
+    ownerDecision: null,
+    live: null,
+    locked: false,
+    workLocked: false,
+    workLockReason: null,
+    briefReady: true,
+    statusChangedAtMs: T0 + 5_100_000,
+    createdAtMs: T0 + 900_000,
+    updatedAtMs: T0 + 5_100_000,
+    version: 4,
+  },
+  {
+    id: 'task-har-4',
+    boardId: 'board-harness',
+    number: 4,
+    identifier: 'HAR-4',
+    title: 'Sidebar grouping',
+    status: 'draft',
+    statusReason: null,
+    pendingRequestTitle: null,
+    priority: 'low',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: null,
+    resultPreview: null,
+    ownerDecision: null,
+    live: null,
+    locked: false,
+    workLocked: false,
+    workLockReason: null,
+    briefReady: true,
+    statusChangedAtMs: T0 + 5_400_000,
+    createdAtMs: T0 + 5_100_000,
+    updatedAtMs: T0 + 5_400_000,
+    version: 1,
+  },
+  {
+    id: 'task-lab-1',
+    boardId: 'board-lab',
+    number: 1,
+    identifier: 'LAB-1',
+    title: 'Connector health probe',
+    status: 'todo',
+    statusReason: 'queued_capacity',
+    pendingRequestTitle: null,
+    priority: 'normal',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: null,
+    resultPreview: null,
+    ownerDecision: null,
+    live: null,
+    locked: false,
+    workLocked: false,
+    workLockReason: null,
+    briefReady: true,
+    statusChangedAtMs: T0 + 2_700_000,
+    createdAtMs: T0 + 1_500_000,
+    updatedAtMs: T0 + 2_700_000,
+    version: 3,
+  },
+  {
+    id: 'task-lab-2',
+    boardId: 'board-lab',
+    number: 2,
+    identifier: 'LAB-2',
+    title: 'Board pulse summary',
+    status: 'done',
+    statusReason: null,
+    pendingRequestTitle: null,
+    priority: 'high',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: null,
+    resultPreview: 'Pulse is live: done, in progress and waiting tasks roll up once per board.',
+    ownerDecision: null,
+    live: null,
+    locked: false,
+    workLocked: true,
+    workLockReason: 'ran',
+    briefReady: true,
+    statusChangedAtMs: T0 + 3_600_000,
+    createdAtMs: T0 + 2_400_000,
+    updatedAtMs: T0 + 3_600_000,
+    version: 5,
+  },
+  {
+    id: 'task-arc-1',
+    boardId: 'board-archive',
+    number: 1,
+    identifier: 'ARC-1',
+    title: 'Retire the old workbench bar',
+    status: 'cancelled',
+    statusReason: null,
+    pendingRequestTitle: null,
+    priority: 'low',
+    sortOrder: 0,
+    dueAtMs: null,
+    scheduledForMs: null,
+    agentIds: [],
+    progress: null,
+    resultPreview: null,
+    ownerDecision: null,
+    live: null,
+    locked: false,
+    workLocked: false,
+    workLockReason: null,
+    briefReady: true,
+    statusChangedAtMs: T0 + 1_800_000,
+    createdAtMs: T0 + 1_200_000,
+    updatedAtMs: T0 + 1_800_000,
+    version: 2,
+  },
+]
+
+export function boardCountsOf(tasks: BoardTaskCard[], boardId: string): BoardCounts {
+  const counts: BoardCounts = { draft: 0, scheduled: 0, todo: 0, inProgress: 0, waitingForYou: 0, done: 0, cancelled: 0 }
+  for (const task of tasks) {
+    if (task.boardId !== boardId) continue
+    switch (task.status) {
+      case 'draft': counts.draft += 1; break
+      case 'scheduled': counts.scheduled += 1; break
+      case 'todo': counts.todo += 1; break
+      case 'in_progress': counts.inProgress += 1; break
+      case 'waiting_for_you': counts.waitingForYou += 1; break
+      case 'done': counts.done += 1; break
+      case 'cancelled': counts.cancelled += 1; break
+    }
+  }
+  return counts
+}
