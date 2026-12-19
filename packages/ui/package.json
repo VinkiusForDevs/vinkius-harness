@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./styles.css": "./src/index.css",
     "./core": "./src/core/index.ts",
+    "./core/platform/storage": "./src/core/platform/storage.ts",
     "./lib": "./src/lib/index.ts",
     "./components": "./src/components/index.ts",
     "./layout": "./src/components/layout/index.ts",

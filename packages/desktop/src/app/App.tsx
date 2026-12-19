@@ -8,6 +8,7 @@ import { getView, useActiveView, useRouteSync } from '@vinkius/ui/navigation'
 // `@/` belongs to @vinkius/ui; the shell's own folders are relative.
 import '../features/session'
 import '../features/boards'
+import { AuthGate, UserChip } from '../features/auth'
 import { WindowControls } from './window-controls'
 
 /** Keeps <html> in sync with the theme store (class, palette, accent, scales). */
@@ -48,15 +49,21 @@ export default function App() {
   const Sidebar = definition?.sidebar ?? null
   return (
     <TooltipProvider>
-      <MainLayout primarySidebar={Sidebar ? <Sidebar /> : null} titlebarTrailing={<WindowControls />}>
-        <ViewErrorBoundary
-          title={t('layout.viewError.title')}
-          body={t('layout.viewError.body')}
-          retry={t('layout.viewError.retry')}
+      <AuthGate>
+        <MainLayout
+          primarySidebar={Sidebar ? <Sidebar /> : null}
+          titlebarTrailing={<WindowControls />}
+          userArea={<UserChip />}
         >
-          {View ? <View /> : null}
-        </ViewErrorBoundary>
-      </MainLayout>
+          <ViewErrorBoundary
+            title={t('layout.viewError.title')}
+            body={t('layout.viewError.body')}
+            retry={t('layout.viewError.retry')}
+          >
+            {View ? <View /> : null}
+          </ViewErrorBoundary>
+        </MainLayout>
+      </AuthGate>
     </TooltipProvider>
   )
 }
